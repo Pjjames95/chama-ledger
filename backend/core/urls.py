@@ -1,11 +1,11 @@
 from django.urls import path
 from .views import (
-    HealthView, GroupView, GroupSettingsView, MembershipListView, SettingsAuditView,
+    GroupStatementView, HealthView, GroupView, GroupSettingsView, LoanPenaltyAccrualView, MemberExitView, MemberNextDueView, MemberSummaryView, MemberStatementView, MembershipListView, SettingsAuditView,
     JournalListView, MemberBalanceView, GroupTotalsView, ReversalView,
     ContributionListView, CashContributionCreateView, ContributionVoidView,
     ActivityFeedView, MyContributionsView,
     StkInitiateView, StkStatusView, StkCallbackView,
-    LoanListCreateView, LoanApproveView, LoanRejectView, LoanDisburseView,
+    LoanListCreateView, LoanApproveView, LoanRejectView, LoanDisburseView, LoanRepaymentView, LoanPenaltyAccrualView
 )
 
 urlpatterns = [
@@ -36,4 +36,11 @@ urlpatterns = [
     path("loans/<int:loan_id>/approve/", LoanApproveView.as_view(), name="loan-approve"),
     path("loans/<int:loan_id>/reject/", LoanRejectView.as_view(), name="loan-reject"),
     path("loans/<int:loan_id>/disburse/", LoanDisburseView.as_view(), name="loan-disburse"),
+    path("loans/<int:loan_id>/repay/", LoanRepaymentView.as_view(), name="loan-repay"),
+    path("loans/<int:loan_id>/accrue-penalties/", LoanPenaltyAccrualView.as_view(), name="loan-accrue-penalties"),
+    path("statements/member/<str:member_email>/", MemberStatementView.as_view(), name="statement-member"),
+    path("statements/group/", GroupStatementView.as_view(), name="statement-group"),
+    path("members/summary/", MemberSummaryView.as_view(), name="members-summary"),
+    path("members/<str:member_email>/exit/", MemberExitView.as_view(), name="member-exit"),
+    path("loans/next-due/", MemberNextDueView.as_view(), name="loan-next-due"), 
 ]

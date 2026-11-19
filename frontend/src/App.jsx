@@ -9,6 +9,7 @@ import Journal from "./pages/Journal";
 import Contributions from "./pages/Contributions";
 import PayNow from "./pages/PayNow";
 import Loans from "./pages/Loans";
+import Members from "./pages/Members";
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/contributions" element={<ProtectedRoute><Contributions /></ProtectedRoute>} />
           <Route path="/pay" element={<ProtectedRoute><PayNow /></ProtectedRoute>} />
           <Route path="/loans" element={<ProtectedRoute><Loans /></ProtectedRoute>} />
+          <Route path="/members" element={<ProtectedRoute><Members /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>

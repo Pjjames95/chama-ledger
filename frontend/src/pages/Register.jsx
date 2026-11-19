@@ -24,25 +24,35 @@ export default function Register() {
   };
 
   return (
-    <div style={{ maxWidth: 400, margin: "60px auto", fontFamily: "sans-serif" }}>
-      <h2>Chama Ledger — Register</h2>
-      {error && <p style={{ color: "red" }}>{error}</p>}
-      <form onSubmit={handleSubmit}>
-        {["email", "full_name", "phone_number", "password"].map((field) => (
-          <input
-            key={field}
-            name={field}
-            type={field === "password" ? "password" : field === "email" ? "email" : "text"}
-            placeholder={field.replace("_", " ")}
-            value={form[field]}
-            onChange={handleChange}
-            required={field !== "phone_number"}
-            style={{ display: "block", width: "100%", marginBottom: 8, padding: 8 }}
-          />
-        ))}
-        <button type="submit" style={{ padding: "8px 16px" }}>Register</button>
-      </form>
-      <p>Have an account? <Link to="/login">Login</Link></p>
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full space-y-8 card">
+        <div>
+          <h2 className="mt-2 text-center text-3xl font-extrabold text-gray-900">Create an account</h2>
+        </div>
+        <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
+          {error && <div className="text-red-500 text-sm text-center bg-red-50 p-2 rounded">{error}</div>}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+            <input name="full_name" type="text" required className="input-field" value={form.full_name} onChange={handleChange} />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Email address</label>
+            <input name="email" type="email" required className="input-field" value={form.email} onChange={handleChange} />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+            <input name="phone_number" type="text" className="input-field" value={form.phone_number} onChange={handleChange} />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+            <input name="password" type="password" required className="input-field" value={form.password} onChange={handleChange} />
+          </div>
+          <button type="submit" className="btn-primary w-full mt-4">Register</button>
+        </form>
+        <p className="text-center text-sm text-gray-600">
+          Already have an account? <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-500">Sign in</Link>
+        </p>
+      </div>
     </div>
   );
 }

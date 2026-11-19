@@ -51,11 +51,8 @@ def write_entry(
     reversal_of=None,
     raw_payload=None,
     created_by,
+    allow_negative=False,       # NEW: only honoured for ADJUSTMENT
 ):
-    """
-    The ONLY public way to create a JournalEntry. Callers pass a POSITIVE
-    amount_minor and the type; this function applies the correct sign.
-    """
     if entry_type == JournalEntry.TYPE_REVERSAL:
         if reversal_of is None:
             raise ValidationError("Reversal entries require reversal_of.")
@@ -66,21 +63,18 @@ def write_entry(
         amount_signed = -reversal_of.amount_minor
         member = reversal_of.member
         group = reversal_of.group
+    elif entry_type == JournalEntry.TYPE_ADJUSTMENT and allow_negative:
+        if amount_minor == 0:
+            raise ValidationError("amount_minor must be non-zero.")
+        amount_signed = amount_minor
     else:
         amount_signed = signed_amount(entry_type, amount_minor)
 
     entry = JournalEntry(
-        group=group,
-        member=member,
-        entry_type=entry_type,
-        amount_minor=amount_signed,
-        method=method,
-        status=status,
-        mpesa_receipt=mpesa_receipt or None,
-        reference=reference,
-        notes=notes,
-        reversal_of=reversal_of,
-        raw_payload=raw_payload,
+        group=group, member=member, entry_type=entry_type,
+        amount_minor=amount_signed, method=method, status=status,
+        mpesa_receipt=mpesa_receipt or None, reference=reference,
+        notes=notes, reversal_of=reversal_of, raw_payload=raw_payload,
         created_by=created_by,
     )
     entry.full_clean(exclude=["reversal_of"] if entry_type != JournalEntry.TYPE_REVERSAL else None)

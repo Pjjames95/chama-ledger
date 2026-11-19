@@ -4,6 +4,7 @@ from rest_framework.views import APIView
 from rest_framework import status
 from django.contrib.auth import get_user_model
 from django.utils.dateparse import parse_date
+from django.db import models
 
 from .models import (
     Group, Membership, SettingsAuditLog, JournalEntry, PendingStkRequest, Loan, LoanInstallment 
@@ -21,6 +22,11 @@ from .contributions import record_cash_contribution, void_contribution
 from .mpesa import initiate_stk, handle_callback
 from .loans import request_loan, approve_loan, reject_loan, disburse_loan
 from .repayments import record_repayment, accrue_penalties
+from .statements import member_statement_csv, group_statement_csv
+from .balances import member_savings_minor
+from .settlement import settle_member_exit
+
+
 
 User = get_user_model()
 
@@ -483,3 +489,118 @@ class LoanPenaltyAccrualView(APIView):
             "loan_status": loan.status,
             "installments": LoanInstallmentSerializer(loan.installments.all(), many=True).data,
         }, status=201)
+
+
+from django.utils.dateparse import parse_date
+from .statements import member_statement_csv, group_statement_csv
+from .settlement import settle_member_exit
+from .models import Membership
+from .balances import member_savings_minor
+from .models import Loan
+
+
+class MemberStatementView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, member_email):
+        group = _current_group()
+        # Members can only download their own statement; admins any.
+        if not request.user.memberships.filter(role="admin").exists():
+            if request.user.email != member_email:
+                return Response({"detail": "Forbidden."}, status=403)
+
+        try:
+            member = User.objects.get(email=member_email)
+        except User.DoesNotExist:
+            return Response({"detail": "Member not found."}, status=404)
+
+        df = parse_date(request.query_params["from"]) if request.query_params.get("from") else None
+        dt = parse_date(request.query_params["to"]) if request.query_params.get("to") else None
+        return member_statement_csv(group=group, member=member, date_from=df, date_to=dt)
+
+
+class GroupStatementView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def get(self, request):
+        group = _current_group()
+        df = parse_date(request.query_params["from"]) if request.query_params.get("from") else None
+        dt = parse_date(request.query_params["to"]) if request.query_params.get("to") else None
+        return group_statement_csv(group=group, date_from=df, date_to=dt)
+
+
+class MemberSummaryView(APIView):
+    """Admin-only: one row per member with savings, active-loan count, pending-loan count."""
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def get(self, request):
+        group = _current_group()
+        out = []
+        for m in Membership.objects.filter(group=group).select_related("user"):
+            user = m.user
+            active_loans = Loan.objects.filter(
+                group=group, member=user, status__in=Loan.ACTIVE_STATUSES
+            ).count()
+            pending = Loan.objects.filter(
+                group=group, member=user, status=Loan.STATUS_REQUESTED
+            ).count()
+            out.append({
+                "email": user.email,
+                "full_name": user.full_name,
+                "role": m.role,
+                "savings_minor": member_savings_minor(group, user),
+                "active_loans": active_loans,
+                "pending_loan_requests": pending,
+            })
+        return Response(out)
+
+
+class MemberExitView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def post(self, request, member_email):
+        group = _current_group()
+        try:
+            member = User.objects.get(email=member_email)
+        except User.DoesNotExist:
+            return Response({"detail": "Member not found."}, status=404)
+        try:
+            entry, settled = settle_member_exit(
+                group=group, member=member, treasurer=request.user,
+                notes=request.data.get("notes", ""),
+            )
+        except Exception as exc:
+            return Response({"detail": str(exc)}, status=400)
+        return Response(
+            {"settled_minor": settled, "journal_entry_id": entry.id},
+            status=201,
+        )
+
+
+class MemberNextDueView(APIView):
+    """Member-facing: next unpaid installment across their active loan."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        group = _current_group()
+        loan = Loan.objects.filter(
+            group=group, member=request.user, status__in=Loan.ACTIVE_STATUSES
+        ).order_by("-id").first()
+        if not loan:
+            return Response({"loan": None})
+        nxt = loan.installments.filter(
+            principal_paid_minor__lt=models.F("principal_due_minor")
+        ).order_by("sequence").first()
+        if not nxt:
+            return Response({"loan_id": loan.id, "next_due": None})
+        return Response({
+            "loan_id": loan.id,
+            "status": loan.status,
+            "next_due": {
+                "sequence": nxt.sequence,
+                "due_date": nxt.due_date,
+                "principal_due_minor": nxt.principal_due_minor - nxt.principal_paid_minor,
+                "interest_due_minor": nxt.interest_due_minor - nxt.interest_paid_minor,
+                "penalty_accrued_minor": nxt.penalty_accrued_minor - nxt.penalty_paid_minor,
+            },
+        })
