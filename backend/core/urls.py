@@ -1,0 +1,39 @@
+from django.urls import path
+from .views import (
+    HealthView, GroupView, GroupSettingsView, MembershipListView, SettingsAuditView,
+    JournalListView, MemberBalanceView, GroupTotalsView, ReversalView,
+    ContributionListView, CashContributionCreateView, ContributionVoidView,
+    ActivityFeedView, MyContributionsView,
+    StkInitiateView, StkStatusView, StkCallbackView,
+    LoanListCreateView, LoanApproveView, LoanRejectView, LoanDisburseView,
+)
+
+urlpatterns = [
+    path("health/", HealthView.as_view(), name="health"),
+    path("group/", GroupView.as_view(), name="group"),
+    path("group/settings/", GroupSettingsView.as_view(), name="group-settings"),
+    path("group/members/", MembershipListView.as_view(), name="group-members"),
+    path("group/settings/logs/", SettingsAuditView.as_view(), name="group-settings-logs"),
+    path("group/totals/", GroupTotalsView.as_view(), name="group-totals"),
+
+    path("journal/", JournalListView.as_view(), name="journal-list"),
+    path("journal/<int:entry_id>/reverse/", ReversalView.as_view(), name="journal-reverse"),
+
+    path("contributions/", ContributionListView.as_view(), name="contribution-list"),
+    path("contributions/cash/", CashContributionCreateView.as_view(), name="contribution-cash"),
+    path("contributions/<int:entry_id>/void/", ContributionVoidView.as_view(), name="contribution-void"),
+    path("contributions/mine/", MyContributionsView.as_view(), name="contribution-mine"),
+
+    path("activity/", ActivityFeedView.as_view(), name="activity-feed"),
+
+    path("balance/<str:member_email>/", MemberBalanceView.as_view(), name="member-balance"),
+
+    path("stk/initiate/", StkInitiateView.as_view(), name="stk-initiate"),
+    path("stk/status/<str:checkout_id>/", StkStatusView.as_view(), name="stk-status"),
+    path("mpesa/callback/", StkCallbackView.as_view(), name="mpesa-callback"),
+
+    path("loans/", LoanListCreateView.as_view(), name="loan-list"),
+    path("loans/<int:loan_id>/approve/", LoanApproveView.as_view(), name="loan-approve"),
+    path("loans/<int:loan_id>/reject/", LoanRejectView.as_view(), name="loan-reject"),
+    path("loans/<int:loan_id>/disburse/", LoanDisburseView.as_view(), name="loan-disburse"),
+]

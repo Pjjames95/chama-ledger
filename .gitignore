@@ -1,0 +1,15 @@
+backend/.env
+frontend/.env
+# env / secrets
+.env
+.env.*
+!.env.example
+backend/.env
+
+# python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+db.sqlite3
