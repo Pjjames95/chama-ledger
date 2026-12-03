@@ -1,11 +1,12 @@
 from django.urls import path
 from .views import (
-    AdminRegisterMemberView, ChangePasswordView, ComplianceSummaryView, GroupStatementView, HealthView, GroupView, GroupSettingsView, InvestmentListCreateView, LoanPenaltyAccrualView, ManualMatchView, MarkNotificationReadView, MchezoHistoryView, MemberExitView, MemberNextDueView, MemberSummaryView, MemberStatementView, MembershipListView, MyObligationHistoryView, MyObligationView, SettingsAuditView,
+    AdminRegisterMemberView, ApprovalRequestActionView, ApprovalRequestListView, AttendanceUpdateView, CastVoteView, ChangePasswordView, CloseVoteView, CloseVoteView, ComplianceSummaryView, DisputeListCreateView, DisputeResolveView, FinancialHealthView, FlagListView, FlagResolveView, GroupStatementView, HealthView, GroupView, GroupSettingsView, InvestmentDetailView, InvestmentListCreateView, LoanEligibilityView, LoanPenaltyAccrualView, ManualMatchView, MarkNotificationReadView, MchezoHistoryView, MeetingListCreateView, MemberExitView, MemberNextDueView, MemberSummaryView, MemberStatementView, MembershipListView, MyGuaranteesView, MyObligationHistoryView, MyObligationView, SettingsAuditView,
     JournalListView, MemberBalanceView, GroupTotalsView, ReversalView,
     ContributionListView, CashContributionCreateView, ContributionVoidView,
     ActivityFeedView, MyContributionsView,
     StkInitiateView, StkStatusView, StkCallbackView,
-    LoanListCreateView, LoanApproveView, LoanRejectView, LoanDisburseView, LoanRepaymentView, LoanPenaltyAccrualView, MchezoSpinView, NotificationListView, NotificationCreateView, ObligationGenerateView, UnmatchedMpesaView
+    LoanListCreateView, LoanApproveView, LoanRejectView, LoanDisburseView, LoanRepaymentView, LoanPenaltyAccrualView, MchezoSpinView, NotificationListView, NotificationCreateView, ObligationGenerateView, UnmatchedMpesaView, VoteListCreateView, 
+    MembershipStatusUpdateView, BudgetListCreateView, ExpenseListCreateView, BudgetSummaryView
 )
 
 urlpatterns = [
@@ -57,4 +58,23 @@ urlpatterns = [
     path("obligations/history/", MyObligationHistoryView.as_view(), name="obligations-history"),
     path("reconciliation/unmatched/", UnmatchedMpesaView.as_view(), name="reconciliation-unmatched"),
     path("reconciliation/match/", ManualMatchView.as_view(), name="reconciliation-match"),
+    path("loans/eligibility/", LoanEligibilityView.as_view(), name="loan-eligibility"),
+    path("loans/guarantees/", MyGuaranteesView.as_view(), name="my-guarantees"),
+    path("meetings/", MeetingListCreateView.as_view(), name="meeting-list"),
+    path("meetings/<int:meeting_id>/attendance/", AttendanceUpdateView.as_view(), name="meeting-attendance"),
+    path("votes/", VoteListCreateView.as_view(), name="vote-list"),
+    path("votes/<int:vote_id>/cast/", CastVoteView.as_view(), name="cast-vote"),
+    path("votes/<int:vote_id>/close/", CloseVoteView.as_view(), name="close-vote"),
+    path("members/<str:member_email>/status/", MembershipStatusUpdateView.as_view(), name="member-status"),
+    path("disputes/", DisputeListCreateView.as_view(), name="dispute-list"),
+    path("disputes/<int:dispute_id>/resolve/", DisputeResolveView.as_view(), name="dispute-resolve"),
+    path("budgets/", BudgetListCreateView.as_view(), name="budget-list"),
+    path("expenses/", ExpenseListCreateView.as_view(), name="expense-list"),
+    path("budgets/summary/", BudgetSummaryView.as_view(), name="budget-summary"),
+    path("analytics/health/", FinancialHealthView.as_view(), name="financial-health"),
+    path("investments/<int:investment_id>/", InvestmentDetailView.as_view(), name="investment-detail"),
+    path("approvals/", ApprovalRequestListView.as_view(), name="approval-list"),
+    path("approvals/<int:request_id>/action/", ApprovalRequestActionView.as_view(), name="approval-action"),
+    path("flags/", FlagListView.as_view(), name="flag-list"),
+    path("flags/<int:flag_id>/resolve/", FlagResolveView.as_view(), name="flag-resolve"),
 ]

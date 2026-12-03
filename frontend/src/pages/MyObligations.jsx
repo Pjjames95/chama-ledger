@@ -35,9 +35,7 @@ export default function MyObligations() {
 
       {totalOutstanding > 0 && (
         <div className="alert-error mb-6 flex justify-between items-center">
-          <div>
-            <span className="font-semibold">Action Required:</span> You have an outstanding balance of {formatKES(totalOutstanding)}.
-          </div>
+          <div><span className="font-semibold">Action Required:</span> You have an outstanding balance of {formatKES(totalOutstanding)}.</div>
         </div>
       )}
 
@@ -74,11 +72,7 @@ export default function MyObligations() {
                 </tr>
               ))}
               {history.length === 0 && (
-                <tr>
-                  <td colSpan="6" className="table-td text-center py-8 text-gray-500">
-                    No obligation history available yet.
-                  </td>
-                </tr>
+                <tr><td colSpan="6" className="table-td text-center py-8 text-gray-500">No obligation history available yet.</td></tr>
               )}
             </tbody>
           </table>

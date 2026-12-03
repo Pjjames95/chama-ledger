@@ -70,7 +70,7 @@ export default function Settings() {
 
       <div className="card mb-8">
         <h2 className="text-lg font-semibold mb-4">Loan Rules</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-x-8 gap-y-6">
           <div>
             <label className="form-label">Interest Rate (%)</label>
             <input type="number" step="0.01" name="loan_interest_rate" value={form.loan_interest_rate ?? ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
@@ -85,6 +85,16 @@ export default function Settings() {
           <div>
             <label className="form-label">Penalty Rate (%)</label>
             <input type="number" step="0.01" name="penalty_rate" value={form.penalty_rate ?? ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
+          </div>
+          <div>
+            <label className="form-label">Max Loan to Savings Ratio</label>
+            <input type="number" step="0.1" name="max_loan_to_savings_multiplier" value={form.max_loan_to_savings_multiplier ?? ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
+            <p className="text-xs text-gray-500 mt-1">e.g. 3.0 means a member can borrow 3x their savings.</p>
+          </div>
+          <div>
+            <label className="form-label">Require 2nd Signature Above (KES)</label>
+            <input type="number" name="approval_threshold_minor" value={form.approval_threshold_minor ?? ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
+            <p className="text-xs text-gray-500 mt-1">Transactions above this amount require another admin's approval.</p>
           </div>
         </div>
       </div>

@@ -1,6 +1,8 @@
 from django.db import transaction
 from django.core.exceptions import ValidationError
 
+from .fraud import run_fraud_checks
+
 from .models import JournalEntry
 
 
@@ -82,5 +84,9 @@ def write_entry(
 
     if entry_type == JournalEntry.TYPE_REVERSAL:
         JournalEntry.objects.filter(pk=reversal_of.pk).update(status=JournalEntry.STATUS_REVERSED)
+    entry.save()
+    
+    if entry_type != JournalEntry.TYPE_REVERSAL: # Optional: avoid flagging reversals for reversals
+        run_fraud_checks(entry) # <-- Trigger the rules engine
 
     return entry

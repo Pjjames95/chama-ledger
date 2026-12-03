@@ -26,7 +26,7 @@ export default function Dashboard() {
           api.get("/loans/next-due/").catch(() => ({ data: null })),
           api.get("/obligations/mine/").catch(() => ({ data: null })),
         ]);
-        setGroup(groupRes.data);
+        if (groupRes.data.group) setGroup(groupRes.data);
         setTotals(totalsRes.data);
         setMine(mineRes.data);
         setNextDue(nextDueRes.data);
@@ -104,19 +104,14 @@ export default function Dashboard() {
         )}
 
         {!isAdmin && obligation && (
-          <button 
-            onClick={() => navigate("/my-obligations")}
-            className={`card border-l-4 shadow-sm text-left hover:shadow-md transition-all ${obligation.balance > 0 ? "border-red-500 bg-red-50/30" : "border-green-500"}`}
-          >
+          <button onClick={() => navigate("/my-obligations")} className={`card border-l-4 shadow-sm text-left hover:shadow-md transition-all ${obligation.balance > 0 ? "border-red-500 bg-red-50/30" : "border-green-500"}`}>
             <div className="flex justify-between items-start w-full">
               <div>
                 <p className="text-gray-500 text-sm font-medium">My Monthly Obligation</p>
                 <p className={`text-2xl lg:text-3xl font-bold mt-2 money-text ${obligation.balance > 0 ? "text-red-600" : "text-green-600"}`}>
                   {obligation.balance > 0 ? formatKES(obligation.balance) + " Due" : "Fully Paid"}
                 </p>
-                <p className="text-xs text-gray-500 mt-4 pt-2 border-t border-gray-100">
-                  Due Date: {obligation.due_date}
-                </p>
+                <p className="text-xs text-gray-500 mt-4 pt-2 border-t border-gray-100">Due Date: {obligation.due_date}</p>
               </div>
               <span className="text-gray-400 text-xl mt-1">&rarr;</span>
             </div>
@@ -143,17 +138,13 @@ export default function Dashboard() {
             <button onClick={() => navigate("/contributions")} className="text-sm text-brand-600 font-medium hover:text-brand-800 transition-colors">View All &rarr;</button>
           </div>
           {mine.length === 0 ? (
-            <div className="text-center py-8">
-              <p className="text-gray-500 text-sm">You haven't made any contributions yet.</p>
-            </div>
+            <div className="text-center py-8"><p className="text-gray-500 text-sm">You haven't made any contributions yet.</p></div>
           ) : (
             <ul className="divide-y divide-gray-100">
               {mine.slice(0, 5).map((c) => (
                 <li key={c.id} className="py-3 flex justify-between items-center hover:bg-gray-50 px-2 -mx-2 rounded transition-colors">
                   <div className="flex items-center gap-3">
-                    <div className={`h-8 w-8 rounded-full flex items-center justify-center ${c.amount_minor < 0 ? "bg-red-100 text-red-600" : "bg-green-100 text-green-600"}`}>
-                      {c.amount_minor < 0 ? "↓" : "↑"}
-                    </div>
+                    <div className={`h-8 w-8 rounded-full flex items-center justify-center ${c.amount_minor < 0 ? "bg-red-100 text-red-600" : "bg-green-100 text-green-600"}`}>{c.amount_minor < 0 ? "↓" : "↑"}</div>
                     <div>
                       <p className="text-sm font-medium text-gray-900 capitalize">{c.entry_type.replace('_', ' ')}</p>
                       <p className="text-xs text-gray-500">{new Date(c.created_at).toLocaleDateString()}</p>
@@ -172,20 +163,14 @@ export default function Dashboard() {
              <button onClick={() => navigate("/pay")} className="w-full flex items-center justify-between p-4 bg-white rounded-xl shadow-sm border border-gray-200 hover:border-brand-500 hover:shadow-md transition-all group">
                <div className="flex items-center gap-3">
                  <div className="h-10 w-10 rounded-full bg-brand-50 flex items-center justify-center text-brand-600 group-hover:bg-brand-600 group-hover:text-white transition-colors">💸</div>
-                 <div className="text-left">
-                   <p className="text-sm font-bold text-gray-900">Pay via M-Pesa</p>
-                   <p className="text-xs text-gray-500">Contribute or repay</p>
-                 </div>
+                 <div className="text-left"><p className="text-sm font-bold text-gray-900">Pay via M-Pesa</p><p className="text-xs text-gray-500">Contribute or repay</p></div>
                </div>
                <span className="text-gray-400 group-hover:text-brand-600">&rarr;</span>
              </button>
              <button onClick={() => navigate("/mchezo")} className="w-full flex items-center justify-between p-4 bg-white rounded-xl shadow-sm border border-gray-200 hover:border-brand-500 hover:shadow-md transition-all group">
                <div className="flex items-center gap-3">
                  <div className="h-10 w-10 rounded-full bg-orange-50 flex items-center justify-center text-orange-600 group-hover:bg-orange-500 group-hover:text-white transition-colors">🎲</div>
-                 <div className="text-left">
-                   <p className="text-sm font-bold text-gray-900">Mchezo Winners</p>
-                   <p className="text-xs text-gray-500">Round payouts</p>
-                 </div>
+                 <div className="text-left"><p className="text-sm font-bold text-gray-900">Mchezo Winners</p><p className="text-xs text-gray-500">Round payouts</p></div>
                </div>
                <span className="text-gray-400 group-hover:text-brand-600">&rarr;</span>
              </button>
@@ -193,10 +178,7 @@ export default function Dashboard() {
                <button onClick={() => navigate("/pay")} className="w-full flex items-center justify-between p-4 bg-red-50 rounded-xl shadow-sm border border-red-200 hover:border-red-400 hover:shadow-md transition-all group">
                  <div className="flex items-center gap-3">
                    <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center text-red-600 group-hover:bg-red-600 group-hover:text-white transition-colors">⚠️</div>
-                   <div className="text-left">
-                     <p className="text-sm font-bold text-red-900">Clear Outstanding</p>
-                     <p className="text-xs text-red-700">{formatKES(obligation.balance)} due</p>
-                   </div>
+                   <div className="text-left"><p className="text-sm font-bold text-red-900">Clear Outstanding</p><p className="text-xs text-red-700">{formatKES(obligation.balance)} due</p></div>
                  </div>
                  <span className="text-red-400 group-hover:text-red-600">&rarr;</span>
                </button>

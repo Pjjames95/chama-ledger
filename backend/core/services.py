@@ -1,4 +1,4 @@
-from .models import SettingsAuditLog
+from .models import SettingsAuditLog, ApprovalRequest
 
 TRACKED_FIELDS = (
     "name",
@@ -27,3 +27,7 @@ def record_settings_changes(group, new_data, changed_by):
                 old_value=str(old),
                 new_value=str(new),
             )
+
+def requires_approval(group, amount_minor):
+    """Returns True if the amount exceeds the group's approval threshold."""
+    return amount_minor >= group.approval_threshold_minor

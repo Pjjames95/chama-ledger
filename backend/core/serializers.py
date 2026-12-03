@@ -1,9 +1,8 @@
 from rest_framework import serializers
-from .models import Group, Investment, Membership, SettingsAuditLog
+from .models import ( Flag, Group, Investment, Meeting, Membership, SettingsAuditLog, Attendance, Loan, LoanInstallment, Notification, LoanGuarantor, JournalEntry, 
+Vote, VoteOption, Dispute, Budget, Expense, ApprovalRequest)
 from .money import to_display_string
-from .models import JournalEntry
 from django.contrib.auth import get_user_model
-from .models import Loan, LoanInstallment, Notification
 
 
 class GroupSerializer(serializers.ModelSerializer):
@@ -39,6 +38,8 @@ class GroupSerializer(serializers.ModelSerializer):
 
     def get_fine_amount_display(self, obj):
         return to_display_string(obj.fine_amount_minor)
+    
+    
 
 
 class MembershipSerializer(serializers.ModelSerializer):
@@ -47,8 +48,20 @@ class MembershipSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Membership
-        fields = ("id", "group", "user", "user_email", "user_full_name", "role", "joined_at")
+        fields = ("id", "group", "user", "user_email", "user_full_name", "role", "status", "joined_at")
         read_only_fields = ("user", "joined_at")
+
+
+class DisputeSerializer(serializers.ModelSerializer):
+    member_email = serializers.CharField(source="member.email", read_only=True)
+    member_name = serializers.CharField(source="member.full_name", read_only=True)
+
+    class Meta:
+        model = Dispute
+        fields = (
+            "id", "member_email", "member_name", "subject", 
+            "description", "status", "admin_response", "created_at"
+        )
 
 
 class SettingsAuditLogSerializer(serializers.ModelSerializer):
@@ -150,11 +163,20 @@ class LoanInstallmentSerializer(serializers.ModelSerializer):
     def get_penalty_accrued_display(self, obj): return to_display_string(obj.penalty_accrued_minor)
 
 
+class LoanGuarantorSerializer(serializers.ModelSerializer):
+    member_name = serializers.CharField(source="member.full_name", read_only=True)
+    member_email = serializers.CharField(source="member.email", read_only=True)
+
+    class Meta:
+        model = LoanGuarantor
+        fields = ("id", "member_name", "member_email", "amount_guaranteed_minor", "status")
+
 class LoanSerializer(serializers.ModelSerializer):
     member_email = serializers.CharField(source="member.email", read_only=True)
     member_full_name = serializers.CharField(source="member.full_name", read_only=True)
     principal_display = serializers.SerializerMethodField()
     installments = LoanInstallmentSerializer(many=True, read_only=True)
+    guarantors = LoanGuarantorSerializer(many=True, read_only=True) # <-- NEW
     decided_by_email = serializers.CharField(source="decided_by.email", read_only=True, default=None)
 
     class Meta:
@@ -164,17 +186,19 @@ class LoanSerializer(serializers.ModelSerializer):
             "principal_minor", "principal_display", "purpose", "term_periods",
             "interest_rate", "interest_type", "repayment_frequency", "penalty_rate",
             "status", "requested_at", "decided_at", "disbursed_at", "closed_at",
-            "decision_note", "decided_by_email", "installments",
+            "decision_note", "decided_by_email", "installments", "guarantors",
         )
 
     def get_principal_display(self, obj):
         return to_display_string(obj.principal_minor)
 
-
 class LoanRequestSerializer(serializers.Serializer):
     principal_minor = serializers.IntegerField(min_value=1)
     purpose = serializers.CharField(required=False, allow_blank=True, max_length=200)
     term_periods = serializers.IntegerField(min_value=1, max_value=60)
+    guarantor_emails = serializers.ListField(
+        child=serializers.EmailField(), required=False, default=list
+    )
 
 class RepaymentSerializer(serializers.Serializer):
     amount_minor = serializers.IntegerField(min_value=1)
@@ -190,14 +214,30 @@ class NotificationSerializer(serializers.ModelSerializer):
         fields = ("id", "title", "message", "notification_type", "is_read", "created_at")
 
 class InvestmentSerializer(serializers.ModelSerializer):
-    amount_invested_display = serializers.SerializerMethodField()
+    purchase_price_display = serializers.SerializerMethodField()
+    current_value_display = serializers.SerializerMethodField()
+    net_income_display = serializers.SerializerMethodField()
+    roi_percent = serializers.ReadOnlyField()
 
     class Meta:
         model = Investment
-        fields = ("id", "title", "description", "amount_invested_minor", "amount_invested_display", "image", "created_at")
+        fields = (
+            "id", "title", "description", "image",
+            "purchase_price_minor", "purchase_price_display",
+            "current_value_minor", "current_value_display",
+            "total_income_minor", "total_expenses_minor", "net_income_minor", "net_income_display",
+            "roi_percent", "acquired_date", "created_at",
+        )
 
-    def get_amount_invested_display(self, obj):
-        return to_display_string(obj.amount_invested_minor)
+    def get_purchase_price_display(self, obj):
+        return to_display_string(obj.purchase_price_minor)
+
+    def get_current_value_display(self, obj):
+        return to_display_string(obj.current_value_minor)
+
+    def get_net_income_display(self, obj):
+        return to_display_string(obj.net_income_minor)
+        
 
 class ObligationSummarySerializer(serializers.Serializer):
     member_email = serializers.EmailField()
@@ -210,3 +250,102 @@ class ObligationSummarySerializer(serializers.Serializer):
     total_paid = serializers.IntegerField()
     balance = serializers.IntegerField()
     status = serializers.CharField()
+
+class AttendanceSerializer(serializers.ModelSerializer):
+    member_name = serializers.CharField(source="member.full_name", read_only=True)
+    member_email = serializers.CharField(source="member.email", read_only=True)
+
+    class Meta:
+        model = Attendance
+        fields = ("id", "member_name", "member_email", "status", "notes")
+
+class MeetingSerializer(serializers.ModelSerializer):
+    created_by_email = serializers.CharField(source="created_by.email", read_only=True)
+    attendances = AttendanceSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Meeting
+        fields = ("id", "title", "date", "venue", "agenda", "created_by_email", "created_at", "attendances")
+
+
+class VoteOptionSerializer(serializers.ModelSerializer):
+    vote_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = VoteOption
+        fields = ("id", "text", "vote_count")
+
+    def get_vote_count(self, obj):
+        return obj.cast_votes.count()
+
+
+class VoteSerializer(serializers.ModelSerializer):
+    options = VoteOptionSerializer(many=True, read_only=True)
+    created_by_email = serializers.CharField(source="created_by.email", read_only=True)
+    total_votes = serializers.IntegerField(read_only=True)
+    has_voted = serializers.SerializerMethodField()
+    my_vote_id = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Vote
+        fields = (
+            "id", "title", "description", "status", "deadline",
+            "created_by_email", "created_at", "options", "total_votes",
+            "has_voted", "my_vote_id"
+        )
+
+    def get_has_voted(self, obj):
+        user = self.context.get('request').user
+        if not user or not user.is_authenticated:
+            return False
+        return obj.cast_votes.filter(member=user).exists()
+
+    def get_my_vote_id(self, obj):
+        user = self.context.get('request').user
+        if not user or not user.is_authenticated:
+            return None
+        cast_vote = obj.cast_votes.filter(member=user).first()
+        return cast_vote.option.id if cast_vote else None
+
+class BudgetSerializer(serializers.ModelSerializer):
+    planned_display = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Budget
+        fields = ("id", "category", "planned_amount_minor", "planned_display", "month")
+
+    def get_planned_display(self, obj):
+        return to_display_string(obj.planned_amount_minor)
+
+
+class ExpenseSerializer(serializers.ModelSerializer):
+    amount_display = serializers.SerializerMethodField()
+    recorded_by_email = serializers.CharField(source="recorded_by.email", read_only=True)
+
+    class Meta:
+        model = Expense
+        fields = ("id", "category", "description", "amount_minor", "amount_display", "date_incurred", "recorded_by_email")
+
+    def get_amount_display(self, obj):
+        return to_display_string(obj.amount_minor)
+
+class ApprovalRequestSerializer(serializers.ModelSerializer):
+    requested_by_email = serializers.CharField(source="requested_by.email", read_only=True)
+    amount_display = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ApprovalRequest
+        fields = (
+            "id", "request_type", "amount_minor", "amount_display",
+            "description", "requested_by_email", "status", "created_at"
+        )
+
+    def get_amount_display(self, obj):
+        return to_display_string(obj.amount_minor)
+class FlagSerializer(serializers.ModelSerializer):
+    related_member_email = serializers.CharField(source="related_member.email", read_only=True)
+    flag_type_display = serializers.CharField(source="get_flag_type_display", read_only=True)
+
+    class Meta:
+        model = Flag
+        fields = ("id", "flag_type", "flag_type_display", "description", "related_member_email", "status", "created_at")

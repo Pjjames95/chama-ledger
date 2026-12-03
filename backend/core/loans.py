@@ -3,7 +3,10 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from .models import Group, Loan, LoanInstallment, JournalEntry
+from .fraud import check_rapid_loans
+
+from .models import Group, Loan, LoanInstallment, JournalEntry, LoanGuarantor, ApprovalRequest
+from .balances import member_savings_minor
 from .journal import write_entry
 
 User = None  # lazy import to avoid circular
@@ -67,47 +70,68 @@ def build_schedule(loan: Loan, start: date) -> list[LoanInstallment]:
     return installments
 
 
-def request_loan(*, group: Group, member, principal_minor: int, purpose: str, term_periods: int):
-    """Member submits a loan request. Interest/frequency snapshotted at approval."""
+def check_loan_eligibility(group: Group, member):
+    """Returns the maximum amount a member can borrow based on their savings."""
+    savings = member_savings_minor(group, member)
+    multiplier = group.max_loan_to_savings_multiplier
+    max_borrowable = int(savings * multiplier)
+    return savings, multiplier, max_borrowable
+
+def request_loan(*, group, member, principal_minor, purpose, term_periods, guarantor_emails=None):
     if principal_minor <= 0:
         raise ValidationError("Principal must be positive.")
-    if term_periods <= 0:
-        raise ValidationError("Term must be at least 1 installment.")
+    
+    # Check savings eligibility
+    savings, multiplier, max_borrowable = check_loan_eligibility(group, member)
+    if principal_minor > max_borrowable:
+        raise ValidationError(f"Loan exceeds maximum eligibility. You can borrow up to {max_borrowable} based on your savings of {savings}.")
 
-    # Single-active-loan rule
-    if Loan.objects.filter(
-        group=group, member=member, status__in=Loan.ACTIVE_STATUSES
-    ).exists():
+    if Loan.objects.filter(group=group, member=member, status__in=Loan.ACTIVE_STATUSES).exists():
         raise ValidationError("Member already has an active loan.")
-
-    # Reject if there's already a pending request too
-    if Loan.objects.filter(
-        group=group, member=member, status=Loan.STATUS_REQUESTED
-    ).exists():
+    if Loan.objects.filter(group=group, member=member, status=Loan.STATUS_REQUESTED).exists():
         raise ValidationError("Member already has a pending loan request.")
 
-    if not member.memberships.filter(group=group).exists():
-        raise ValidationError("Member does not belong to this group.")
-
-    return Loan.objects.create(
-        group=group,
-        member=member,
-        principal_minor=principal_minor,
-        purpose=purpose,
-        term_periods=term_periods,
-        # placeholder values until approval snapshots them from Group
+    loan = Loan.objects.create(
+        group=group, member=member, principal_minor=principal_minor,
+        purpose=purpose, term_periods=term_periods,
         interest_rate=group.loan_interest_rate,
         interest_type=group.loan_interest_type,
         repayment_frequency=group.repayment_frequency,
         penalty_rate=group.penalty_rate,
-        status=Loan.STATUS_REQUESTED,
-        requested_by=member,
+        status=Loan.STATUS_REQUESTED, requested_by=member,
     )
+    check_rapid_loans(loan)
+
+    # Process Guarantors
+    if guarantor_emails:
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        for email in guarantor_emails:
+            if email == member.email:
+                continue # Can't guarantee yourself
+            try:
+                guarantor = User.objects.get(email=email)
+                # Equally divide the guarantee amount
+                amount_each = principal_minor // len(guarantor_emails)
+                LoanGuarantor.objects.create(loan=loan, member=guarantor, amount_guaranteed_minor=amount_each)
+            except User.DoesNotExist:
+                pass
+
+    return loan
 
 
 def approve_loan(*, loan: Loan, approver, note: str = ""):
     if loan.status != Loan.STATUS_REQUESTED:
         raise ValidationError("Only requested loans can be approved.")
+        
+    # Ensure all guarantors have approved
+    pending_guarantors = loan.guarantors.filter(status=LoanGuarantor.STATUS_PENDING).count()
+    if pending_guarantors > 0:
+        raise ValidationError(f"Cannot approve loan. {pending_guarantors} guarantors have not responded yet.")
+        
+    rejected_guarantors = loan.guarantors.filter(status=LoanGuarantor.STATUS_REJECTED).count()
+    if rejected_guarantors > 0:
+        raise ValidationError("Cannot approve loan. A guarantor rejected the request.")
 
     # Snapshot the CURRENT group settings at approval time
     group = loan.group
@@ -142,6 +166,20 @@ def reject_loan(*, loan: Loan, approver, note: str = ""):
 def disburse_loan(*, loan: Loan, treasurer, notes: str = ""):
     if loan.status != Loan.STATUS_APPROVED:
         raise ValidationError("Only approved loans can be disbursed.")
+
+    # Check if multi-level approval is required
+    if loan.principal_minor >= loan.group.approval_threshold_minor:
+        # Check if there is already a pending request to avoid duplicates
+        if not ApprovalRequest.objects.filter(loan=loan, status=ApprovalRequest.STATUS_PENDING).exists():
+            ApprovalRequest.objects.create(
+                group=loan.group,
+                request_type=ApprovalRequest.TYPE_LOAN,
+                amount_minor=loan.principal_minor,
+                description=f"Disbursement for Loan #{loan.id}",
+                loan=loan,
+                requested_by=treasurer,
+            )
+        raise ValidationError("Loan exceeds threshold. A secondary approval request has been sent to the Chairperson.")
 
     entry = write_entry(
         group=loan.group,

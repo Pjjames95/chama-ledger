@@ -1,5 +1,5 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
-
+from .models import Membership
 
 class IsGroupAdmin(BasePermission):
     """
@@ -36,3 +36,18 @@ class IsAdminOnly(BasePermission):
             return False
         # This is the critical line: check the Membership model
         return request.user.memberships.filter(role="admin").exists()
+
+class IsActiveMember(BasePermission):
+    message = "Your account has been suspended."
+
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        
+        # Check if they are suspended
+        membership = Membership.objects.filter(user=request.user).first()
+        if membership and membership.status == Membership.STATUS_SUSPENDED:
+            # Returning False triggers a 403 with the message above
+            return False 
+            
+        return True

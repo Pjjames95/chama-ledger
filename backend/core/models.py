@@ -19,10 +19,12 @@ class Group(models.Model):
     welfare_fee_minor = models.BigIntegerField(default=0)            # KES cents
     fine_amount_minor = models.BigIntegerField(default=0)            # default fine per breach
     loan_interest_rate = models.DecimalField(max_digits=5, decimal_places=2, default=10.00)  # percent
+    approval_threshold_minor = models.BigIntegerField(default=1000000)
     loan_interest_type = models.CharField(
         max_length=10, choices=INTEREST_TYPE_CHOICES, default="reducing"
     )
     penalty_rate = models.DecimalField(max_digits=5, decimal_places=2, default=5.00)  # percent of overdue
+    max_loan_to_savings_multiplier = models.DecimalField(max_digits=4, decimal_places=1, default=3.0)
     repayment_frequency = models.CharField(
         max_length=10, choices=FREQUENCY_CHOICES, default="monthly"
     )
@@ -42,18 +44,30 @@ class Membership(models.Model):
         (ROLE_MEMBER, "Member"),
     ]
 
+    STATUS_ACTIVE = "active"
+    STATUS_SUSPENDED = "suspended"
+    STATUS_PENDING = "pending"
+    STATUS_EXITED = "exited"
+    STATUS_CHOICES = [
+        (STATUS_ACTIVE, "Active"),
+        (STATUS_SUSPENDED, "Suspended"),
+        (STATUS_PENDING, "Pending Approval"),
+        (STATUS_EXITED, "Exited"),
+    ]
+
     group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="memberships")
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memberships"
     )
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default=ROLE_MEMBER)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_ACTIVE) # <-- NEW
     joined_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ("group", "user")
 
     def __str__(self):
-        return f"{self.user.email} @ {self.group.name} ({self.role})"
+        return f"{self.user.email} @ {self.group.name} ({self.role} - {self.status})"
 
 
 class SettingsAuditLog(models.Model):
@@ -355,12 +369,30 @@ class Investment(models.Model):
     group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="investments")
     title = models.CharField(max_length=150)
     description = models.TextField(blank=True)
-    amount_invested_minor = models.BigIntegerField()
     image = models.ImageField(upload_to='investments/', null=True, blank=True)
+    
+    # NEW: Financial Tracking
+    purchase_price_minor = models.BigIntegerField(default=0)
+    current_value_minor = models.BigIntegerField(default=0)
+    total_income_minor = models.BigIntegerField(default=0)       # e.g., Rent or sales revenue
+    total_expenses_minor = models.BigIntegerField(default=0)     # e.g., Maintenance
+    
+    acquired_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.title} - {self.amount_invested_minor}"
+        return self.title
+
+    @property
+    def net_income_minor(self):
+        return self.total_income_minor - self.total_expenses_minor
+
+    @property
+    def roi_percent(self):
+        """Return on Investment = (Net Income / Purchase Price) * 100"""
+        if self.purchase_price_minor <= 0:
+            return 0
+        return round((self.net_income_minor / self.purchase_price_minor) * 100, 1)
 
 class ContributionObligation(models.Model):
     TYPE_MONTHLY = "monthly"
@@ -409,3 +441,247 @@ class MpesaTransaction(models.Model):
 
     def __str__(self):
         return f"{self.receipt_number} - {self.amount_minor}"
+
+class LoanGuarantor(models.Model):
+    STATUS_PENDING = "pending"
+    STATUS_APPROVED = "approved"
+    STATUS_REJECTED = "rejected"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_REJECTED, "Rejected"),
+    ]
+
+    loan = models.ForeignKey('Loan', on_delete=models.CASCADE, related_name="guarantors")
+    member = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="guarantees")
+    amount_guaranteed_minor = models.BigIntegerField()
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("loan", "member")
+
+    def __str__(self):
+        return f"{self.member.email} guarantees {self.loan.id}"
+
+
+class Meeting(models.Model):
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="meetings")
+    title = models.CharField(max_length=150)
+    date = models.DateTimeField()
+    venue = models.CharField(max_length=150, blank=True)
+    agenda = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="meetings_created"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date"]
+
+    def __str__(self):
+        return f"{self.title} - {self.date.strftime('%Y-%m-%d')}"
+
+
+class Attendance(models.Model):
+    STATUS_PRESENT = "present"
+    STATUS_ABSENT = "absent"
+    STATUS_EXCUSED = "excused"
+    STATUS_CHOICES = [
+        (STATUS_PRESENT, "Present"),
+        (STATUS_ABSENT, "Absent"),
+        (STATUS_EXCUSED, "Excused"),
+    ]
+
+    meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name="attendances")
+    member = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="attendances")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_PRESENT)
+    notes = models.TextField(blank=True)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("meeting", "member")
+
+    def __str__(self):
+        return f"{self.member.email} @ {self.meeting.title} - {self.status}"
+
+class Vote(models.Model):
+    STATUS_OPEN = "open"
+    STATUS_CLOSED = "closed"
+    STATUS_CHOICES = [
+        (STATUS_OPEN, "Open"),
+        (STATUS_CLOSED, "Closed"),
+    ]
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="votes")
+    title = models.CharField(max_length=200)
+    description = models.TextField()
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_OPEN)
+    deadline = models.DateTimeField()
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="votes_created"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def total_votes(self):
+        return self.cast_votes.count()
+
+
+class VoteOption(models.Model):
+    vote = models.ForeignKey(Vote, on_delete=models.CASCADE, related_name="options")
+    text = models.CharField(max_length=200)
+
+    def __str__(self):
+        return f"{self.vote.title} - {self.text}"
+
+
+class CastVote(models.Model):
+    vote = models.ForeignKey(Vote, on_delete=models.CASCADE, related_name="cast_votes")
+    option = models.ForeignKey(VoteOption, on_delete=models.CASCADE, related_name="cast_votes")
+    member = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="my_votes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("vote", "member") # One vote per member per session
+
+
+class Dispute(models.Model):
+    STATUS_SUBMITTED = "submitted"
+    STATUS_REVIEW = "under_review"
+    STATUS_RESOLVED = "resolved"
+    STATUS_CLOSED = "closed"
+    STATUS_CHOICES = [
+        (STATUS_SUBMITTED, "Submitted"),
+        (STATUS_REVIEW, "Under Review"),
+        (STATUS_RESOLVED, "Resolved"),
+        (STATUS_CLOSED, "Closed"),
+    ]
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="disputes")
+    member = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="disputes")
+    subject = models.CharField(max_length=200)
+    description = models.TextField()
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default=STATUS_SUBMITTED)
+    admin_response = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.subject} - {self.member.email}"
+
+class Budget(models.Model):
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="budgets")
+    category = models.CharField(max_length=100)  # e.g., "Welfare", "Admin", "Investments"
+    planned_amount_minor = models.BigIntegerField()
+    month = models.DateField(help_text="The first day of the month this budget applies to")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("group", "category", "month")
+        ordering = ["-month", "category"]
+
+    def __str__(self):
+        return f"{self.category} - {self.month.strftime('%B %Y')}"
+
+
+class Expense(models.Model):
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="expenses")
+    category = models.CharField(max_length=100)
+    description = models.CharField(max_length=200)
+    amount_minor = models.BigIntegerField()
+    date_incurred = models.DateField()
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date_incurred"]
+
+    def __str__(self):
+        return f"{self.description} - {self.amount_minor}"
+
+
+class ApprovalRequest(models.Model):
+    TYPE_LOAN = "loan"
+    TYPE_EXPENSE = "expense"
+    TYPE_CHOICES = [
+        (TYPE_LOAN, "Loan Disbursement"),
+        (TYPE_EXPENSE, "Group Expense"),
+    ]
+
+    STATUS_PENDING = "pending"
+    STATUS_APPROVED = "approved"
+    STATUS_REJECTED = "rejected"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_REJECTED, "Rejected"),
+    ]
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="approval_requests")
+    request_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
+    amount_minor = models.BigIntegerField()
+    description = models.CharField(max_length=255)
+    
+    # Link to the specific objects (optional, but useful for routing)
+    loan = models.ForeignKey('Loan', on_delete=models.CASCADE, null=True, blank=True)
+    expense_description = models.TextField(blank=True)
+    
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="approvals_requested")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_PENDING)
+    
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="approvals_reviewed")
+    review_note = models.TextField(blank=True)
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.request_type} - {self.amount_minor} ({self.status})"
+
+class Flag(models.Model):
+    FLAG_DUPLICATE_MPESA = "duplicate_mpesa"
+    FLAG_LARGE_AMOUNT = "large_amount"
+    FLAG_FREQUENT_VOIDS = "frequent_voids"
+    FLAG_RAPID_LOANS = "rapid_loans"
+    FLAG_CHOICES = [
+        (FLAG_DUPLICATE_MPESA, "Duplicate M-Pesa Reference"),
+        (FLAG_LARGE_AMOUNT, "Unusually Large Transaction"),
+        (FLAG_FREQUENT_VOIDS, "Frequent Reversals by Admin"),
+        (FLAG_RAPID_LOANS, "Rapid Successive Loan Applications"),
+    ]
+
+    STATUS_OPEN = "open"
+    STATUS_REVIEWED = "reviewed"
+    STATUS_DISMISSED = "dismissed"
+    STATUS_CHOICES = [
+        (STATUS_OPEN, "Open"),
+        (STATUS_REVIEWED, "Reviewed"),
+        (STATUS_DISMISSED, "Dismissed"),
+    ]
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="flags")
+    flag_type = models.CharField(max_length=32, choices=FLAG_CHOICES)
+    description = models.TextField()
+    related_entry = models.ForeignKey(JournalEntry, on_delete=models.SET_NULL, null=True, blank=True)
+    related_member = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_OPEN)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="flags_reviewed")
+
+    class Meta:
+        ordering = ["-created_at"]
+

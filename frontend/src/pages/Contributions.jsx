@@ -3,6 +3,7 @@ import api from "../api";
 import Layout from "../components/Layout";
 import StatusBadge from "../components/StatusBadge";
 import ConfirmDialog from "../components/ConfirmDialog";
+import Receipt from "../components/Receipt";
 import { useToast } from "../ToastContext";
 import { toMinorUnits } from "../utils";
 
@@ -24,6 +25,8 @@ export default function Contributions() {
   const [loading, setLoading] = useState(false);
   const [voidTarget, setVoidTarget] = useState(null); 
   const [showVoidConfirm, setShowVoidConfirm] = useState(false);
+  const [selectedReceipt, setSelectedReceipt] = useState(null);
+  
   const { showToast } = useToast();
 
   const load = () => {
@@ -74,6 +77,10 @@ export default function Contributions() {
 
   return (
     <Layout>
+      {selectedReceipt && (
+        <Receipt data={selectedReceipt} onClose={() => setSelectedReceipt(null)} />
+      )}
+
       <div className="mb-6">
         <h1 className="text-2xl font-bold">Contributions</h1>
         <p className="text-gray-500 mt-1">Record and manage group member contributions.</p>
@@ -161,32 +168,51 @@ export default function Contributions() {
               <th className="table-th">Type</th>
               <th className="table-th text-right">Amount</th>
               <th className="table-th">Status</th>
-              {role === "admin" && <th className="table-th text-right">Action</th>}
+              <th className="table-th text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {rows.map((r) => (
               <tr key={r.id} className="hover:bg-gray-50/50 transition-colors">
                 <td className="table-td whitespace-nowrap">{new Date(r.created_at).toLocaleDateString()}</td>
-                <td className="table-td font-medium text-gray-900">{r.member_full_name || r.member_email}</td>
+                <td className="table-td font-medium text-gray-900">
+                  {r.member_full_name || r.member_email}
+                </td>
                 <td className="table-td capitalize">{r.entry_type.replace('_', ' ')}</td>
-                <td className={`table-td text-right font-semibold money-text ${r.amount_minor < 0 ? "text-red-600" : "text-gray-900"}`}>{r.amount_display}</td>
+                <td className={`table-td text-right font-semibold money-text ${r.amount_minor < 0 ? "text-red-600" : "text-gray-900"}`}>
+                  {r.amount_display}
+                </td>
                 <td className="table-td"><StatusBadge status={r.status} /></td>
-                {role === "admin" && (
-                  <td className="table-td text-right">
-                    {r.status === "confirmed" && r.method === "cash" && r.entry_type !== "reversal" && (
-                      <button 
-                        onClick={() => { setVoidTarget(r.id); setShowVoidConfirm(true); }} 
-                        className="text-red-600 hover:text-red-800 text-sm font-medium"
-                      >
-                        Void
-                      </button>
-                    )}
-                  </td>
-                )}
+                <td className="table-td text-right space-x-3">
+                  {/* Receipt Button for Successful STK Payments */}
+                  {r.status === "confirmed" && r.method === "stk" && (
+                    <button 
+                      onClick={() => setSelectedReceipt(r)} 
+                      className="text-brand-600 hover:text-brand-900 text-sm font-medium"
+                    >
+                      Receipt
+                    </button>
+                  )}
+                  
+                  {/* Void Button for Admins on Cash entries */}
+                  {role === "admin" && r.status === "confirmed" && r.method === "cash" && r.entry_type !== "reversal" && (
+                    <button 
+                      onClick={() => { setVoidTarget(r.id); setShowVoidConfirm(true); }} 
+                      className="text-red-600 hover:text-red-800 text-sm font-medium"
+                    >
+                      Void
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan="6" className="table-td text-center py-8 text-gray-500">No contributions found matching your filters.</td></tr>}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan="6" className="table-td text-center py-8 text-gray-500">
+                  No contributions found matching your filters.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

@@ -25,19 +25,48 @@ class RegisterView(APIView):
 
 
 class LoginView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [] # Allow anyone to hit login
+    authentication_classes = []
 
     def post(self, request):
         email = request.data.get("email")
         password = request.data.get("password")
-        user = authenticate(request, email=email, password=password)
+        
+        print(f"DEBUG LOGIN ATTEMPT: email={email}, password_length={len(password) if password else 0}")
+
+        try:
+            user = authenticate(request, email=email, password=password)
+        except PermissionError as e:
+            print(f"DEBUG LOGIN SUSPENDED: {e}")
+            return Response({"detail": str(e)}, status=403)
+        except Exception as e:
+            print(f"DEBUG LOGIN EXCEPTION: {e}")
+            return Response({"detail": "Server error during login."}, status=500)
+
         if user is None:
-            return Response(
-                {"detail": "Invalid credentials."},
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
+            print(f"DEBUG LOGIN FAILED: Invalid credentials for {email}")
+            return Response({"detail": "Invalid email or password."}, status=401)
+        
+        print(f"DEBUG LOGIN SUCCESS: {user.email}")
         token, _ = Token.objects.get_or_create(user=user)
-        return Response({"token": token.key, "user": UserSerializer(user).data})
+        
+        # Include the role for the frontend
+        membership = user.memberships.first()
+        role = membership.role if membership else "member"
+        
+        return Response({
+            "token": token.key,
+            "user": {
+                "id": user.id,
+                "email": user.email,
+                "full_name": user.full_name,
+                "phone_number": user.phone_number,
+                "is_staff": user.is_staff,
+                "role": role,
+                "must_change_password": getattr(user, 'must_change_password', False)
+            }
+        })
+
 
 
 class LogoutView(APIView):
