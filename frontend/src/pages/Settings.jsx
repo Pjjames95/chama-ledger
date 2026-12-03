@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import api from "../api";
 import Layout from "../components/Layout";
+import { useToast } from "../ToastContext";
 
 export default function Settings() {
   const [group, setGroup] = useState(null);
   const [myRole, setMyRole] = useState(null);
   const [logs, setLogs] = useState([]);
   const [form, setForm] = useState({});
-  const [message, setMessage] = useState("");
+  const { showToast } = useToast();
 
   useEffect(() => {
     api.get("/group/").then((res) => {
@@ -21,70 +22,69 @@ export default function Settings() {
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const handleSave = async () => {
-    setMessage("");
     try {
       const res = await api.patch("/group/settings/", form);
       setGroup(res.data);
       const logsRes = await api.get("/group/settings/logs/");
       setLogs(logsRes.data);
-      setMessage("Settings saved successfully.");
+      showToast("Group settings saved successfully.", "success");
     } catch (err) {
-      setMessage("Save failed: " + JSON.stringify(err.response?.data || err.message));
+      showToast("Failed to save settings.", "error");
     }
   };
 
-  if (!group) return <Layout><p>Loading...</p></Layout>;
+  if (!group) return <Layout><p className="p-8">Loading...</p></Layout>;
 
   const isAdmin = myRole === "admin";
 
   return (
     <Layout>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Group Settings</h1>
+        <div>
+          <h1 className="text-2xl font-bold">Group Settings</h1>
+          <p className="text-gray-500 mt-1">Configure the group's financial rules and expectations.</p>
+        </div>
         {isAdmin && <button onClick={handleSave} className="btn-primary">Save Changes</button>}
       </div>
-      
-      {message && <div className={`p-4 mb-4 rounded-md ${message.includes("failed") ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{message}</div>}
 
       <div className="card mb-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+        <h2 className="text-lg font-semibold mb-4">Obligation Settings</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Group Name</label>
-            <input name="name" value={form.name || ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Monthly Contribution (Minor Units)</label>
+            <label className="form-label">Monthly Shares Obligation (KES)</label>
             <input type="number" name="monthly_contribution_minor" value={form.monthly_contribution_minor ?? ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
+            <p className="text-xs text-gray-500 mt-1">The minimum expected Shares contribution per member each month.</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Welfare Fee (Minor Units)</label>
+            <label className="form-label">Monthly Welfare Obligation (KES)</label>
             <input type="number" name="welfare_fee_minor" value={form.welfare_fee_minor ?? ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
+            <p className="text-xs text-gray-500 mt-1">The fixed welfare fee expected per member each month.</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Fine Amount (Minor Units)</label>
-            <input type="number" name="fine_amount_minor" value={form.fine_amount_minor ?? ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
+            <label className="form-label">Contribution Due Day (1-31)</label>
+            <input type="number" min="1" max="31" name="contribution_due_day" value={form.contribution_due_day ?? ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
+            <p className="text-xs text-gray-500 mt-1">The day of the month members are expected to pay by.</p>
           </div>
+        </div>
+      </div>
+
+      <div className="card mb-8">
+        <h2 className="text-lg font-semibold mb-4">Loan Rules</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Loan Interest Rate (%)</label>
+            <label className="form-label">Interest Rate (%)</label>
             <input type="number" step="0.01" name="loan_interest_rate" value={form.loan_interest_rate ?? ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Loan Interest Type</label>
+            <label className="form-label">Interest Type</label>
             <select name="loan_interest_type" value={form.loan_interest_type || "reducing"} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100">
               <option value="reducing">Reducing balance</option>
               <option value="flat">Flat per month</option>
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Penalty Rate (%)</label>
+            <label className="form-label">Penalty Rate (%)</label>
             <input type="number" step="0.01" name="penalty_rate" value={form.penalty_rate ?? ""} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Repayment Frequency</label>
-            <select name="repayment_frequency" value={form.repayment_frequency || "monthly"} onChange={handleChange} disabled={!isAdmin} className="input-field disabled:bg-gray-100">
-              <option value="monthly">Monthly</option>
-              <option value="weekly">Weekly</option>
-            </select>
           </div>
         </div>
       </div>
@@ -94,8 +94,8 @@ export default function Settings() {
           <div className="p-6 border-b border-gray-200">
             <h3 className="text-lg font-semibold">Recent Settings Changes</h3>
           </div>
-          <table className="min-w-full divide-y divide-gray-300">
-            <thead className="bg-gray-50">
+          <table className="table-base">
+            <thead>
               <tr>
                 <th className="table-th">When</th>
                 <th className="table-th">By</th>
@@ -104,7 +104,7 @@ export default function Settings() {
                 <th className="table-th">New</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 bg-white">
+            <tbody className="divide-y divide-gray-100">
               {logs.map((log) => (
                 <tr key={log.id}>
                   <td className="table-td">{new Date(log.changed_at).toLocaleString()}</td>

@@ -1,7 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from .models import Loan, LoanInstallment, JournalEntry
+from .models import Loan, LoanInstallment, JournalEntry, Notification
 from .journal import write_entry
 
 
@@ -151,5 +151,13 @@ def accrue_penalties(*, loan: Loan, treasurer, as_of=None):
         inst.penalty_accrued_minor += penalty
         inst.save(update_fields=["penalty_accrued_minor"])
         written.append(entry)
+
+        Notification.objects.create(
+            group=loan.group,
+            user=loan.member,
+            notification_type="loan",
+            title="Penalty Applied",
+            message=f"A penalty of KES {penalty / 100:,.2f} was added to your loan for the installment due on {inst.due_date}."
+        )
 
     return written

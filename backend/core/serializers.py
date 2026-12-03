@@ -1,9 +1,9 @@
 from rest_framework import serializers
-from .models import Group, Membership, SettingsAuditLog
+from .models import Group, Investment, Membership, SettingsAuditLog
 from .money import to_display_string
 from .models import JournalEntry
 from django.contrib.auth import get_user_model
-from .models import Loan, LoanInstallment
+from .models import Loan, LoanInstallment, Notification
 
 
 class GroupSerializer(serializers.ModelSerializer):
@@ -18,6 +18,7 @@ class GroupSerializer(serializers.ModelSerializer):
             "name",
             "monthly_contribution_minor",
             "monthly_contribution_display",
+            "contribution_due_day",
             "welfare_fee_minor",
             "welfare_fee_display",
             "fine_amount_minor",
@@ -116,7 +117,7 @@ class ContributionRowSerializer(serializers.ModelSerializer):
         model = JournalEntry
         fields = (
             "id", "entry_type", "amount_minor", "amount_display",
-            "method", "status", "reference", "notes",
+            "method", "status", "receipt_number", "reference", "notes",
             "member_email", "member_full_name",
             "created_by_email", "created_at",
             "reversal_of", "reversed_by",
@@ -182,3 +183,30 @@ class RepaymentSerializer(serializers.Serializer):
 
 class PenaltyAccrualSerializer(serializers.Serializer):
     as_of = serializers.DateField(required=False)
+
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = ("id", "title", "message", "notification_type", "is_read", "created_at")
+
+class InvestmentSerializer(serializers.ModelSerializer):
+    amount_invested_display = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Investment
+        fields = ("id", "title", "description", "amount_invested_minor", "amount_invested_display", "image", "created_at")
+
+    def get_amount_invested_display(self, obj):
+        return to_display_string(obj.amount_invested_minor)
+
+class ObligationSummarySerializer(serializers.Serializer):
+    member_email = serializers.EmailField()
+    member_name = serializers.CharField()
+    expected_shares = serializers.IntegerField()
+    expected_welfare = serializers.IntegerField()
+    total_expected = serializers.IntegerField()
+    paid_shares = serializers.IntegerField()
+    paid_welfare = serializers.IntegerField()
+    total_paid = serializers.IntegerField()
+    balance = serializers.IntegerField()
+    status = serializers.CharField()

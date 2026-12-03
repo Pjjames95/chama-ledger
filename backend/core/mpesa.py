@@ -1,13 +1,16 @@
 import json
 from decimal import Decimal
+from datetime import datetime
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from django_daraja.mpesa.core import MpesaClient
 
-from .models import Group, JournalEntry, PendingStkRequest
+from .models import Group, JournalEntry, PendingStkRequest, MpesaTransaction, Loan
 from .journal import write_entry
+from .repayments import record_repayment
 
 User = get_user_model()
 
@@ -32,11 +35,10 @@ def _extract_response_data(response):
     """
     django-daraja returns an MpesaResponse object, not a plain requests.Response.
     Different versions expose the payload differently. Try in order:
-      1. response.json()  -> dict (newer versions wrap requests.Response)
-      2. response.__dict__ -> dict (MpesaResponse stores parsed payload)
+      1. response.json()  -> dict
+      2. response.__dict__ -> dict
       3. json.loads(str(response))  -> last resort
     """
-    # 1. requests.Response-style
     if hasattr(response, "json") and callable(response.json):
         try:
             data = response.json()
@@ -45,17 +47,14 @@ def _extract_response_data(response):
         except Exception:
             pass
 
-    # 2. MpesaResponse object -> inspect __dict__
     raw_dict = getattr(response, "__dict__", None)
     if isinstance(raw_dict, dict) and raw_dict:
-        # Sometimes the whole JSON is nested under a 'response' or '_content' key
         for key in ("response", "_content", "data"):
             nested = raw_dict.get(key)
             if isinstance(nested, dict) and nested:
                 return nested
         return raw_dict
 
-    # 3. String fallback
     try:
         data = json.loads(str(response))
         if isinstance(data, dict):
@@ -178,17 +177,36 @@ def handle_callback(payload: dict):
         items = stk.get("CallbackMetadata", {}).get("Item", [])
         meta = {i.get("Name"): i.get("Value") for i in items}
         receipt = meta.get("MpesaReceiptNumber", "")
+        
+        # Safaricom sends Amount as a decimal string, e.g. "10.00"
+        raw_amount = meta.get("Amount", 0)
+        try:
+            amount_minor = int(Decimal(str(raw_amount)) * 100)
+        except Exception:
+            amount_minor = req.amount_minor # Fallback to the requested amount
+            
+        phone = str(meta.get("PhoneNumber", req.phone_number))
+        
         req.mpesa_receipt = receipt
 
-        if receipt and JournalEntry.objects.filter(mpesa_receipt=receipt).exists():
+        # 1. Log the raw M-Pesa transaction for the Reconciliation module
+        mp_tx, created = MpesaTransaction.objects.get_or_create(
+            receipt_number=receipt,
+            defaults={
+                "group": req.group,
+                "amount_minor": amount_minor,
+                "phone_number": phone,
+                "transaction_date": timezone.now()
+            }
+        )
+
+        if not created:
             req.status = PendingStkRequest.STATUS_SUCCESS
             req.save()
             return "duplicate", "Receipt already recorded"
 
+        # 2. Route to journal based on entry_type
         if req.entry_type == JournalEntry.TYPE_LOAN_REPAYMENT:
-            # Find the member's active loan and route through the allocator
-            from .models import Loan
-            from .repayments import record_repayment
             loan = (
                 Loan.objects.filter(
                     group=req.group, member=req.member,
@@ -199,10 +217,15 @@ def handle_callback(payload: dict):
                 req.status = PendingStkRequest.STATUS_FAILED
                 req.result_desc = "No active loan for this member"
                 req.save()
+                
+                # Clean up the M-Pesa tx so it doesn't sit as "matched"
+                mp_tx.delete()
+                
                 return "failed", "No active loan"
+                
             entry = record_repayment(
                 loan=loan,
-                amount_minor=req.amount_minor,
+                amount_minor=amount_minor,
                 method=JournalEntry.METHOD_STK,
                 treasurer=req.created_by,
                 mpesa_receipt=receipt or None,
@@ -213,7 +236,7 @@ def handle_callback(payload: dict):
                 group=req.group,
                 member=req.member,
                 entry_type=req.entry_type,
-                amount_minor=req.amount_minor,
+                amount_minor=amount_minor,
                 method=JournalEntry.METHOD_STK,
                 status=JournalEntry.STATUS_CONFIRMED,
                 mpesa_receipt=receipt or None,
@@ -221,6 +244,12 @@ def handle_callback(payload: dict):
                 raw_payload=payload,
                 created_by=req.created_by,
             )
+            
+        # 3. Mark the M-Pesa transaction as matched
+        mp_tx.status = MpesaTransaction.STATUS_MATCHED
+        mp_tx.matched_journal_entry = entry
+        mp_tx.save()
+
         req.status = PendingStkRequest.STATUS_SUCCESS
         req.journal_entry = entry
         req.save()

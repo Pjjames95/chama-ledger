@@ -1,19 +1,25 @@
+from datetime import date
+
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework import status
 from django.contrib.auth import get_user_model
 from django.utils.dateparse import parse_date
+from django.db.models import Q, Sum
 from django.db import models
+import random
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 
 from .models import (
-    Group, Membership, SettingsAuditLog, JournalEntry, PendingStkRequest, Loan, LoanInstallment 
+    Group, Investment, Membership, NotificationReadStatus, SettingsAuditLog, JournalEntry, PendingStkRequest, Loan, LoanInstallment, MchezoSelection, Notification, NotificationReadStatus, ContributionObligation, MpesaTransaction
 )
 from .permissions import IsGroupAdmin, IsAdminOnly
 from .serializers import (
-    GroupSerializer, MembershipSerializer, SettingsAuditLogSerializer,
+    GroupSerializer, InvestmentSerializer, MembershipSerializer, SettingsAuditLogSerializer,
     JournalEntrySerializer, CashContributionSerializer, ContributionRowSerializer, LoanSerializer, LoanRequestSerializer, LoanInstallmentSerializer,
-    RepaymentSerializer, PenaltyAccrualSerializer, LoanInstallmentSerializer
+    RepaymentSerializer, PenaltyAccrualSerializer, LoanInstallmentSerializer, NotificationSerializer, ObligationSummarySerializer
 )
 from .services import record_settings_changes
 from .balances import member_balance_minor, member_savings_minor, group_totals
@@ -25,6 +31,7 @@ from .repayments import record_repayment, accrue_penalties
 from .statements import member_statement_csv, group_statement_csv
 from .balances import member_savings_minor
 from .settlement import settle_member_exit
+from .obligations import generate_obligations_for_current_period, get_compliance_summary, get_period_dates
 
 
 
@@ -86,6 +93,23 @@ class MembershipListView(APIView):
     def get(self, request):
         memberships = Membership.objects.select_related("user", "group").all()
         return Response(MembershipSerializer(memberships, many=True).data)
+    
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        new_password = request.data.get("new_password")
+
+        if not new_password or len(new_password) < 6:
+            return Response({"detail": "Password must be at least 6 characters."}, status=400)
+
+        user.set_password(new_password)
+        user.must_change_password = False
+        user.save()
+
+        return Response({"detail": "Password updated successfully."})
 
 
 class SettingsAuditView(APIView):
@@ -107,11 +131,18 @@ class JournalListView(APIView):
         group = _current_group()
         if not group:
             return Response({"detail": "No group configured."}, status=404)
+        
         qs = JournalEntry.objects.filter(group=group).select_related("member", "created_by")
-        if request.query_params.get("member"):
+        
+        # Privacy check: If not admin, only show their own journal
+        if not request.user.memberships.filter(role="admin").exists():
+            qs = qs.filter(member=request.user)
+
+        if request.query_params.get("member") and request.user.memberships.filter(role="admin").exists():
             qs = qs.filter(member__email=request.query_params["member"])
         if request.query_params.get("type"):
             qs = qs.filter(entry_type=request.query_params["type"])
+            
         return Response(JournalEntrySerializer(qs[:200], many=True).data)
 
 
@@ -177,28 +208,12 @@ class ContributionListView(APIView):
 
     def get(self, request):
         group = _current_group()
-        if not group:
-            return Response({"detail": "No group configured."}, status=404)
+        qs = JournalEntry.objects.filter(group=group).select_related("member", "created_by").order_by("-created_at")
 
-        qs = JournalEntry.objects.filter(
-            group=group,
-            entry_type__in=[
-                JournalEntry.TYPE_SHARE,
-                JournalEntry.TYPE_WELFARE,
-                JournalEntry.TYPE_FINE,
-                JournalEntry.TYPE_MCHECO,
-            ],
-        ).select_related("member", "created_by").order_by("-created_at", "-id")
-
-        if request.query_params.get("member"):
-            qs = qs.filter(member__email=request.query_params["member"])
-        if request.query_params.get("type"):
-            qs = qs.filter(entry_type=request.query_params["type"])
-        if request.query_params.get("from"):
-            qs = qs.filter(created_at__date__gte=parse_date(request.query_params["from"]))
-        if request.query_params.get("to"):
-            qs = qs.filter(created_at__date__lte=parse_date(request.query_params["to"]))
-
+        # If the user is NOT an admin, restrict to their own entries
+        if not request.user.memberships.filter(role="admin").exists():
+            qs = qs.filter(member=request.user)
+            
         return Response(ContributionRowSerializer(qs[:200], many=True).data)
 
 
@@ -490,13 +505,27 @@ class LoanPenaltyAccrualView(APIView):
             "installments": LoanInstallmentSerializer(loan.installments.all(), many=True).data,
         }, status=201)
 
-
-from django.utils.dateparse import parse_date
-from .statements import member_statement_csv, group_statement_csv
-from .settlement import settle_member_exit
-from .models import Membership
-from .balances import member_savings_minor
-from .models import Loan
+class AdminRegisterMemberView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+    def post(self, request):
+        group = _current_group()
+        email = request.data.get("email")
+        phone = request.data.get("phone_number")
+        name = request.data.get("full_name")
+        
+        if User.objects.filter(email=email).exists():
+            return Response({"detail": "Email exists"}, status=400)
+            
+        import random, string
+        temp_pass = "".join(random.choices(string.ascii_letters + string.digits, k=8))
+        
+        user = User.objects.create_user(email=email, password=temp_pass, full_name=name, phone_number=phone)
+        user.must_change_password = True
+        user.save()
+        
+        Membership.objects.create(group=group, user=user, role="member")
+        
+        return Response({"detail": "Member created", "temp_password": temp_pass})
 
 
 class MemberStatementView(APIView):
@@ -604,3 +633,345 @@ class MemberNextDueView(APIView):
                 "penalty_accrued_minor": nxt.penalty_accrued_minor - nxt.penalty_paid_minor,
             },
         })
+
+class NotificationListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        group = _current_group()
+        qs = Notification.objects.filter(group=group).filter(models.Q(user=request.user) | models.Q(user__isnull=True))
+        
+        data = []
+        for n in qs:
+            # Check if this specific user has read it
+            is_read = NotificationReadStatus.objects.filter(notification=n, user=request.user).exists()
+            data.append({
+                "id": n.id,
+                "title": n.title,
+                "message": n.message,
+                "type": n.notification_type,
+                "created_at": n.created_at,
+                "is_read": is_read
+            })
+        return Response(data)
+
+class MarkNotificationReadView(APIView):
+    permission_classes = [IsAuthenticated]
+    def post(self, request, notification_id):
+        try:
+            notif = Notification.objects.get(id=notification_id, group=_current_group())
+            NotificationReadStatus.objects.get_or_create(notification=notif, user=request.user)
+            return Response({"status": "ok"})
+        except Notification.DoesNotExist:
+            return Response({"detail": "Not found"}, status=404)
+
+
+class NotificationCreateView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def post(self, request):
+        group = _current_group()
+        title = request.data.get("title")
+        message = request.data.get("message")
+        n_type = request.data.get("type", "general") # Frontend sends 'type'
+        date = request.data.get("date")
+        
+        if date and n_type == "meeting":
+            message = f"Scheduled for {date}. " + message
+            
+        Notification.objects.create(
+            group=group,
+            title=title,
+            message=message,
+            notification_type=n_type,
+            user=None # Broadcast to all
+        )
+        return Response({"detail": "Sent"}, status=201)
+
+class MchezoSpinView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def post(self, request):
+        group = _current_group()
+        
+        # 1. Find the current season
+        last_selection = MchezoSelection.objects.filter(group=group).order_by("-season").first()
+        current_season = last_selection.season if last_selection else 1
+        
+        # 2. Get all members
+        all_members = [m.user for m in group.memberships.all()]
+        
+        # 3. Get members already selected this season
+        selected_this_season = [s.member for s in MchezoSelection.objects.filter(group=group, season=current_season)]
+        
+        # 4. Determine eligible members
+        eligible = [m for m in all_members if m not in selected_this_season]
+        
+        # 5. If everyone has won, start a new season
+        if not eligible:
+            current_season += 1
+            eligible = all_members
+            
+        if not eligible:
+            return Response({"detail": "No members in group."}, status=400)
+            
+        # 6. Spin (select random)
+        winner = random.choice(eligible)
+        MchezoSelection.objects.create(group=group, member=winner, season=current_season)
+        
+        return Response({
+            "winner_email": winner.email,
+            "winner_name": winner.full_name,
+            "season": current_season,
+            "remaining_members": len(eligible) - 1
+        })
+
+class MarkNotificationReadView(APIView):
+    permission_classes = [IsAuthenticated]
+    def post(self, request, notification_id):
+        try:
+            notif = Notification.objects.get(id=notification_id, group=_current_group())
+            NotificationReadStatus.objects.get_or_create(
+                notification=notif, 
+                user=request.user
+            )
+            return Response({"status": "ok"})
+        except Notification.DoesNotExist:
+            return Response({"detail": "Notification not found"}, status=404)
+        except Exception as e:
+            return Response({"detail": str(e)}, status=400)
+
+class MchezoHistoryView(APIView):
+    permission_classes = [IsAuthenticated]
+    def get(self, request):
+        history = MchezoSelection.objects.filter(group=_current_group()).order_by("-selected_at")
+        data = [{
+            "id": h.id,
+            "member_name": h.member.full_name,
+            "member_email": h.member.email,
+            "season": h.season,
+            "selected_at": h.selected_at
+        } for h in history]
+        return Response(data)
+
+class UpdateProfileView(APIView):
+    permission_classes = [IsAuthenticated]
+    def patch(self, request):
+        user = request.user
+        user.full_name = request.data.get("full_name", user.full_name)
+        user.phone_number = request.data.get("phone_number", user.phone_number)
+        user.save()
+        return Response({"email": user.email, "full_name": user.full_name, "phone_number": user.phone_number})
+    
+class InvestmentListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = (MultiPartParser, FormParser, JSONParser)
+
+    def get(self, request):
+        group = _current_group()
+        if not group:
+            return Response({"detail": "No group configured."}, status=404)
+        
+        qs = Investment.objects.filter(group=group).order_by("-created_at")
+        return Response(InvestmentSerializer(qs, many=True).data)
+
+    def post(self, request):
+        group = _current_group()
+        
+        # Ensure only admins can create investments
+        if not request.user.memberships.filter(role="admin").exists():
+            return Response({"detail": "Only admins can add investments."}, status=403)
+            
+        serializer = InvestmentSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save(group=group)
+            return Response(serializer.data, status=201)
+        return Response(serializer.errors, status=400)
+    
+
+
+class ObligationGenerateView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def post(self, request):
+        group = _current_group()
+        ob_type = request.data.get("type", "monthly")
+        count, start, end = generate_obligations_for_current_period(group, ob_type)
+        return Response({
+            "message": f"Generated {count} obligations for {start} to {end}."
+        }, status=201)
+
+class ComplianceSummaryView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def get(self, request):
+        group = _current_group()
+        ob_type = request.query_params.get("type", "monthly")
+        summary, start, end = get_compliance_summary(group, ob_type)
+        
+        # Calculate group totals
+        total_expected = sum(item["total_expected"] for item in summary)
+        total_paid = sum(item["total_paid"] for item in summary)
+        compliance_rate = (total_paid / total_expected * 100) if total_expected > 0 else 0
+
+        return Response({
+            "period_start": start,
+            "period_end": end,
+            "compliance_rate": round(compliance_rate, 1),
+            "total_expected": total_expected,
+            "total_paid": total_paid,
+            "members": ObligationSummarySerializer(summary, many=True).data
+        })
+
+class MyObligationView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        group = _current_group()
+        today = date.today()
+        
+        # Pass the admin's due_day setting into the period calculator
+        start, end, due_date = get_period_dates(today, "monthly", group.contribution_due_day)
+
+        expected_shares = group.monthly_contribution_minor
+        expected_welfare = group.welfare_fee_minor
+        total_expected = expected_shares + expected_welfare
+
+        paid_qs = JournalEntry.objects.filter(
+            group=group,
+            member=request.user,
+            status=JournalEntry.STATUS_CONFIRMED,
+            created_at__date__gte=start,
+            created_at__date__lte=end,
+            entry_type__in=[JournalEntry.TYPE_SHARE, JournalEntry.TYPE_WELFARE],
+        )
+
+        paid_shares = paid_qs.filter(entry_type=JournalEntry.TYPE_SHARE).aggregate(Sum("amount_minor"))["amount_minor__sum"] or 0
+        paid_welfare = paid_qs.filter(entry_type=JournalEntry.TYPE_WELFARE).aggregate(Sum("amount_minor"))["amount_minor__sum"] or 0
+        total_paid = paid_shares + paid_welfare
+        balance = total_expected - total_paid
+
+        status_str = "Paid" if balance <= 0 else ("Partial" if total_paid > 0 else "Unpaid")
+
+        return Response({
+            "period_start": start,
+            "period_end": end,
+            "due_date": due_date, # NEW
+            "expected_shares": expected_shares,
+            "expected_welfare": expected_welfare,
+            "total_expected": total_expected,
+            "total_paid": total_paid,
+            "balance": balance,
+            "status": status_str,
+        })
+    
+class MyObligationHistoryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        group = _current_group()
+        
+        obligations = ContributionObligation.objects.filter(
+            group=group, member=request.user
+        ).order_by("-period_start")
+
+        data = []
+        for obl in obligations:
+            paid_qs = JournalEntry.objects.filter(
+                group=group,
+                member=request.user,
+                status=JournalEntry.STATUS_CONFIRMED,
+                created_at__date__gte=obl.period_start,
+                created_at__date__lte=obl.period_end,
+                entry_type__in=[JournalEntry.TYPE_SHARE, JournalEntry.TYPE_WELFARE]
+            )
+            
+            paid_shares = paid_qs.filter(entry_type=JournalEntry.TYPE_SHARE).aggregate(Sum("amount_minor"))["amount_minor__sum"] or 0
+            paid_welfare = paid_qs.filter(entry_type=JournalEntry.TYPE_WELFARE).aggregate(Sum("amount_minor"))["amount_minor__sum"] or 0
+            
+            total_expected = obl.expected_shares_minor + obl.expected_welfare_minor
+            total_paid = paid_shares + paid_welfare
+            balance = total_expected - total_paid
+            
+            if balance <= 0:
+                status_str = "Paid"
+            elif total_paid > 0:
+                status_str = "Partial"
+            else:
+                status_str = "Unpaid"
+
+            # Get due date for this specific period
+            import calendar
+            last_day = calendar.monthrange(obl.period_start.year, obl.period_start.month)[1]
+            actual_due_day = min(group.contribution_due_day, last_day)
+            due_date = obl.period_start.replace(day=actual_due_day)
+
+            data.append({
+                "id": obl.id,
+                "period": f"{obl.period_start.strftime('%B %Y')}",
+                "due_date": due_date.strftime('%Y-%m-%d'),
+                "obligation_type": obl.obligation_type,
+                "total_expected": total_expected,
+                "total_paid": total_paid,
+                "balance": balance,
+                "status": status_str,
+            })
+
+        return Response(data)
+    
+
+class UnmatchedMpesaView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def get(self, request):
+        group = _current_group()
+        # Find M-Pesa transactions that haven't been linked to a Journal Entry
+        unmatched = MpesaTransaction.objects.filter(
+            group=group, status=MpesaTransaction.STATUS_UNMATCHED
+        ).order_by("-transaction_date")
+
+        data = [{
+            "id": tx.id,
+            "receipt": tx.receipt_number,
+            "amount": tx.amount_minor,
+            "phone": tx.phone_number,
+            "date": tx.transaction_date,
+        } for tx in unmatched]
+
+        return Response(data)
+
+
+class ManualMatchView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def post(self, request):
+        group = _current_group()
+        tx_id = request.data.get("transaction_id")
+        member_email = request.data.get("member_email")
+        entry_type = request.data.get("entry_type", JournalEntry.TYPE_SHARE)
+
+        try:
+            tx = MpesaTransaction.objects.get(id=tx_id, group=group, status=MpesaTransaction.STATUS_UNMATCHED)
+            member = User.objects.get(email=member_email)
+        except (MpesaTransaction.DoesNotExist, User.DoesNotExist):
+            return Response({"detail": "Transaction or Member not found."}, status=404)
+
+        # Write the journal entry
+        entry = write_entry(
+            group=group,
+            member=member,
+            entry_type=entry_type,
+            amount_minor=tx.amount_minor,
+            method=JournalEntry.METHOD_STK,
+            status=JournalEntry.STATUS_CONFIRMED,
+            mpesa_receipt=tx.receipt_number,
+            reference=f"Manual Match {tx.receipt_number}",
+            created_by=request.user,
+        )
+
+        # Link them
+        tx.status = MpesaTransaction.STATUS_MATCHED
+        tx.matched_journal_entry = entry
+        tx.save()
+
+        return Response({"detail": "Payment matched successfully."}, status=200)

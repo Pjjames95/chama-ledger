@@ -1,11 +1,23 @@
 import { useState } from "react";
 import api from "../api";
 import Layout from "../components/Layout";
+import { useLocation } from "react-router-dom";
 
 export default function PayNow() {
-  const [form, setForm] = useState({ entry_type: "share", amount_minor: "", phone_number: "" });
+  // const [form, setForm] = useState({ entry_type: "share", amount_minor: "", phone_number: "" });
   const [phase, setPhase] = useState("idle");  // idle | sending | sent | success | failed | timeout
   const [receipt, setReceipt] = useState(null);
+
+
+  const location = useLocation();
+  const queryParams = new URLSearchParams(location.search);
+  const preselectedLoan = queryParams.get("loan_id");
+
+  const [form, setForm] = useState({ 
+    entry_type: preselectedLoan ? "loan_repayment" : "share", 
+    amount_minor: "", 
+    phone_number: "" 
+  });
 
   const pay = async (e) => {
     e.preventDefault();
@@ -26,14 +38,25 @@ export default function PayNow() {
     let tries = 0;
     const interval = setInterval(async () => {
       tries++;
-      const r = await api.get(`/stk/status/${id}/`);
-      if (r.data.status !== "pending") {
+      try {
+        const r = await api.get(`/stk/status/${id}/`);
+        
+        // Check if Safaricom rejected or user cancelled
+        if (r.data.status === "failed" || r.data.status === "cancelled") {
+          clearInterval(interval);
+          setPhase("failed");
+          setErrorMsg(r.data.result_desc || "Payment was cancelled.");
+        } else if (r.data.status === "success") {
+          clearInterval(interval);
+          setPhase("success");
+          setReceipt(r.data.mpesa_receipt);
+        } else if (tries > 40) { 
+          clearInterval(interval);
+          setPhase("timeout");
+        }
+      } catch (err) {
         clearInterval(interval);
-        setPhase(r.data.status);
-        setReceipt(r.data.mpesa_receipt);
-      } else if (tries > 40) {
-        clearInterval(interval);
-        setPhase("timeout");
+        setPhase("failed");
       }
     }, 3000);
   };
@@ -79,7 +102,12 @@ export default function PayNow() {
             <p className="text-sm text-green-700">Receipt Number: <span className="font-mono font-bold">{receipt}</span></p>
           </div>
         )}
-        {phase === "failed" && <div className="text-center bg-red-50 p-6 rounded-lg text-red-800">Payment failed or cancelled. Please try again.</div>}
+        {phase === "failed" && (
+          <div className="text-center bg-red-50 p-6 rounded-lg">
+            <p className="text-red-800 mb-4">Payment failed or cancelled. Please try again.</p>
+            <button onClick={() => setPhase("idle")} className="btn-primary">Try Again</button>
+          </div>
+        )}
         {phase === "timeout" && <div className="text-center bg-yellow-50 p-6 rounded-lg text-yellow-800">Request timed out. Check your M-Pesa messages and refresh.</div>}
       </div>
     </Layout>

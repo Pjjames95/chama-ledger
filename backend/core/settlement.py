@@ -8,7 +8,7 @@ from .journal import write_entry
 
 
 @transaction.atomic
-def settle_member_exit(*, group, member, treasurer, notes=""):
+def settle_member_exit(*, group, member, treasurer, notes="", method="cash", mpesa_code=""):
     """
     Offset the member's outstanding loans against their savings, write a single
     'adjustment' entry for the net, and mark the membership inactive.
@@ -43,11 +43,16 @@ def settle_member_exit(*, group, member, treasurer, notes=""):
         group=group,
         member=member,
         entry_type=JournalEntry.TYPE_ADJUSTMENT,
-        amount_minor=-savings,     # negative = money leaving the group
-        method=JournalEntry.METHOD_CASH,
-        notes=notes or f"Member exit settlement",
+        amount_minor=-savings,
+        method=method.upper(), # 'CASH' or 'STK'
+        notes=f"Member exit settlement. Method: {method}. Code: {mpesa_code}. {notes}",
         created_by=treasurer,
         allow_negative=True,
     )
-    membership.delete()   # clean exit — journal rows retain user FK reference
+    
+    # Disable the user login
+    member.is_active = False
+    member.save()
+    
+    membership.delete()
     return entry, savings

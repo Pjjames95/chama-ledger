@@ -1,11 +1,11 @@
 from django.urls import path
 from .views import (
-    GroupStatementView, HealthView, GroupView, GroupSettingsView, LoanPenaltyAccrualView, MemberExitView, MemberNextDueView, MemberSummaryView, MemberStatementView, MembershipListView, SettingsAuditView,
+    AdminRegisterMemberView, ChangePasswordView, ComplianceSummaryView, GroupStatementView, HealthView, GroupView, GroupSettingsView, InvestmentListCreateView, LoanPenaltyAccrualView, ManualMatchView, MarkNotificationReadView, MchezoHistoryView, MemberExitView, MemberNextDueView, MemberSummaryView, MemberStatementView, MembershipListView, MyObligationHistoryView, MyObligationView, SettingsAuditView,
     JournalListView, MemberBalanceView, GroupTotalsView, ReversalView,
     ContributionListView, CashContributionCreateView, ContributionVoidView,
     ActivityFeedView, MyContributionsView,
     StkInitiateView, StkStatusView, StkCallbackView,
-    LoanListCreateView, LoanApproveView, LoanRejectView, LoanDisburseView, LoanRepaymentView, LoanPenaltyAccrualView
+    LoanListCreateView, LoanApproveView, LoanRejectView, LoanDisburseView, LoanRepaymentView, LoanPenaltyAccrualView, MchezoSpinView, NotificationListView, NotificationCreateView, ObligationGenerateView, UnmatchedMpesaView
 )
 
 urlpatterns = [
@@ -43,4 +43,18 @@ urlpatterns = [
     path("members/summary/", MemberSummaryView.as_view(), name="members-summary"),
     path("members/<str:member_email>/exit/", MemberExitView.as_view(), name="member-exit"),
     path("loans/next-due/", MemberNextDueView.as_view(), name="loan-next-due"), 
+    path("mchezo/spin/", MchezoSpinView.as_view(), name="mchezo-spin"),
+    path("notifications/", NotificationListView.as_view(), name="notifications-list"),
+    path("notifications/send/", NotificationCreateView.as_view(), name="notifications-send"),
+    path("change-password/", ChangePasswordView.as_view(), name="change-password"),
+    path("notifications/<int:notification_id>/read/", MarkNotificationReadView.as_view(), name="notification-read"),
+    path("mchezo/history/", MchezoHistoryView.as_view(), name="mchezo-history"),
+    path("members/register/", AdminRegisterMemberView.as_view(), name="members-register"),
+    path("investments/", InvestmentListCreateView.as_view(), name="investments-list"),
+    path("obligations/generate/", ObligationGenerateView.as_view(), name="obligations-generate"),
+    path("obligations/compliance/", ComplianceSummaryView.as_view(), name="obligations-compliance"),
+    path("obligations/mine/", MyObligationView.as_view(), name="obligations-mine"),
+    path("obligations/history/", MyObligationHistoryView.as_view(), name="obligations-history"),
+    path("reconciliation/unmatched/", UnmatchedMpesaView.as_view(), name="reconciliation-unmatched"),
+    path("reconciliation/match/", ManualMatchView.as_view(), name="reconciliation-match"),
 ]
