@@ -10,11 +10,13 @@ env = environ.Env(
     ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1", "chama-ledger-ryuv.onrender.com", "chama-ledger-lilac.vercel.app"]),
     CORS_ALLOWED_ORIGINS=(list, ["http://localhost:5173", "https://chama-ledger-lilac.vercel.app"]),
 )
+CSRF_TRUSTED_ORIGINS = ["https://chama-ledger-ryuv.onrender.com", "https://chama-ledger-lilac.vercel.app"]
 environ.Env.read_env(BASE_DIR / ".env")
 
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 INSTALLED_APPS = [
     "django.contrib.admin",
