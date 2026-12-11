@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import api from "../api";
 import Layout from "../components/Layout";
 import StatusBadge from "../components/StatusBadge";
-import Toast from "../components/Toast";
-import { formatKES, toMinorUnits } from "../utils";
+import { useToast } from "../ToastContext";
 import { useAuth } from "../AuthContext";
+import { formatKES, toMinorUnits } from "../utils";
 
 export default function Loans() {
   const [loans, setLoans] = useState([]);
@@ -17,8 +17,9 @@ export default function Loans() {
   const [form, setForm] = useState({ principal_minor: "", purpose: "", term_periods: 3 });
   const [selectedGuarantors, setSelectedGuarantors] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [toast, setToast] = useState(null);
+  
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const load = () => {
@@ -44,10 +45,10 @@ export default function Loans() {
       });
       setForm({ principal_minor: "", purpose: "", term_periods: 3 });
       setSelectedGuarantors([]);
-      setToast({ message: "Loan requested successfully.", type: "success" });
+      showToast("Loan requested successfully.", "success");
       load();
     } catch (err) {
-      setToast({ message: JSON.stringify(err.response?.data || err.message), type: "error" });
+      showToast(JSON.stringify(err.response?.data || err.message), "error");
     } finally {
       setLoading(false);
     }
@@ -56,107 +57,130 @@ export default function Loans() {
   const handleGuaranteeAction = async (id, action) => {
     try {
       await api.post("/loans/guarantees/", { guarantee_id: id, action });
-      setToast({ message: `Guarantee ${action}ed.`, type: "success" });
+      showToast(`Guarantee ${action}ed.`, "success");
       load();
     } catch (err) {
-      setToast({ message: "Failed to update guarantee.", type: "error" });
+      showToast("Failed to update guarantee.", "error");
     }
   };
 
   const act = async (id, action) => {
     try {
       await api.post(`/loans/${id}/${action}/`, {});
-      setToast({ message: `Loan ${action}ed successfully.`, type: "success" });
+      showToast(`Loan ${action}ed successfully.`, "success");
       load();
     } catch (err) {
-      setToast({ message: JSON.stringify(err.response?.data || err.message), type: "error" });
+      showToast(JSON.stringify(err.response?.data || err.message), "error");
     }
   };
 
   return (
     <Layout>
-      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Loans</h1>
-          <p className="text-gray-500 mt-1">Manage group micro-lending and repayments.</p>
+          <h1 className="font-serif text-2xl font-semibold tracking-tight">Loans</h1>
+          <p className="text-muted mt-1 text-sm">Manage group micro-lending and repayments.</p>
         </div>
       </div>
 
       {/* Guarantee Requests Widget */}
       {role === "member" && guarantees.length > 0 && (
-        <div className="card mb-8 border-l-4 border-yellow-500 bg-yellow-50">
-          <h2 className="text-lg font-bold text-yellow-900 mb-3">Guarantee Requests</h2>
-          <div className="space-y-3">
-            {guarantees.map(g => (
-              <div key={g.id} className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex justify-between items-center">
-                <div>
-                  <p className="text-sm font-bold text-gray-900">{g.borrower_name} is requesting a loan</p>
-                  <p className="text-xs text-gray-500">Amount: {formatKES(g.loan_amount)} · You are guaranteeing: <strong className="text-red-600">{formatKES(g.amount_guaranteed)}</strong></p>
+        <div className="panel mb-8 border-l-4 border-gold-500 bg-gold-50">
+          <div className="p-5">
+            <h2 className="font-serif text-lg font-semibold text-gold-800 mb-3">Guarantee Requests</h2>
+            <div className="space-y-3">
+              {guarantees.map(g => (
+                <div key={g.id} className="bg-surface p-4 rounded-xl ring-1 ring-rule flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                  <div>
+                    <p className="text-sm font-semibold">{g.borrower_name} is requesting a loan</p>
+                    <p className="text-xs text-muted mt-0.5">
+                      Amount: <span className="figure font-semibold">{formatKES(g.loan_amount)}</span> · 
+                      You guarantee: <span className="figure font-semibold text-danger-700">{formatKES(g.amount_guaranteed)}</span>
+                    </p>
+                  </div>
+                  <div className="flex gap-2 w-full md:w-auto">
+                    <button onClick={() => handleGuaranteeAction(g.id, "approve")} className="btn btn-primary btn-sm flex-1 md:flex-none">Approve</button>
+                    <button onClick={() => handleGuaranteeAction(g.id, "reject")} className="btn btn-danger btn-sm flex-1 md:flex-none">Reject</button>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <button onClick={() => handleGuaranteeAction(g.id, "approve")} className="btn-primary py-1 px-3 text-xs">Approve</button>
-                  <button onClick={() => handleGuaranteeAction(g.id, "reject")} className="btn-danger py-1 px-3 text-xs">Reject</button>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       )}
 
       {/* Loan Request Form */}
       {role === "member" && (
-        <div className="card mb-8 bg-brand-50 border-brand-100">
-          <h2 className="text-lg font-bold text-brand-900 mb-2">Request a Loan</h2>
-          {eligibility && (
-            <p className="text-sm text-brand-700 mb-4">
-              Your Savings: <strong>{formatKES(eligibility.savings_minor)}</strong> · 
-              Max Loan: <strong>{formatKES(eligibility.max_borrowable_minor)}</strong>
-            </p>
-          )}
-          
-          <form onSubmit={request} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="form-label">Amount (KES)</label>
-                <input type="number" step="0.01" placeholder="0.00" className="input-field" value={form.principal_minor} onChange={(e) => setForm({...form, principal_minor: e.target.value})} required />
+        <div className="panel mb-8 bg-brand-50/40 ring-brand-100">
+          <div className="p-5 sm:p-6">
+            <h2 className="font-serif text-lg font-semibold text-brand-900 mb-1">Request a Loan</h2>
+            {eligibility && (
+              <p className="text-sm text-muted mb-4">
+                Your savings: <span className="figure font-semibold text-ink">{formatKES(eligibility.savings_minor)}</span>
+                {" · "}
+                Max loan: <span className="figure font-semibold text-ink">{formatKES(eligibility.max_borrowable_minor)}</span>
+              </p>
+            )}
+            
+            <form onSubmit={request} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="label">Amount (KES)</label>
+                  <input type="number" step="0.01" placeholder="0.00" className="input figure" value={form.principal_minor} onChange={(e) => setForm({...form, principal_minor: e.target.value})} required />
+                </div>
+                <div>
+                  <label className="label">Term (Periods)</label>
+                  <input type="number" className="input" value={form.term_periods} onChange={(e) => setForm({...form, term_periods: e.target.value})} required />
+                </div>
+                <div>
+                  <label className="label">Purpose (Optional)</label>
+                  <input placeholder="e.g. Business stock" className="input" value={form.purpose} onChange={(e) => setForm({...form, purpose: e.target.value})} />
+                </div>
               </div>
-              <div>
-                <label className="form-label">Term (Periods)</label>
-                <input type="number" className="input-field" value={form.term_periods} onChange={(e) => setForm({...form, term_periods: e.target.value})} required />
-              </div>
-              <div>
-                <label className="form-label">Purpose (Optional)</label>
-                <input placeholder="e.g. Business stock" className="input-field" value={form.purpose} onChange={(e) => setForm({...form, purpose: e.target.value})} />
-              </div>
-            </div>
 
-            <div>
-              <label className="form-label">Select Guarantors (Min 1)</label>
-              <select 
-                multiple 
-                className="input-field h-24"
-                onChange={(e) => {
-                  const options = [...e.target.selectedOptions];
-                  setSelectedGuarantors(options.map(o => o.value));
-                }}
-              >
-                {members.filter(m => m.user_email !== user.email).map(m => (
-                  <option key={m.id} value={m.user_email}>{m.user_full_name} ({m.user_email})</option>
-                ))}
-              </select>
-              <p className="text-xs text-gray-500 mt-1">Hold Ctrl / Cmd to select multiple members.</p>
-            </div>
+              <div>
+                <label className="label">Select Guarantors (min 1)</label>
+                <select 
+                  multiple 
+                  className="input h-auto py-2 min-h-[7rem]"
+                  value={selectedGuarantors}
+                  onChange={(e) => {
+                    const options = [...e.target.selectedOptions];
+                    setSelectedGuarantors(options.map(o => o.value));
+                  }}
+                >
+                  {members
+                    .filter(m => m.user_email !== user.email)
+                    .map(m => (
+                      <option key={m.id} value={m.user_email} className="py-1.5">
+                        {m.user_full_name} — {m.user_email}
+                      </option>
+                    ))
+                  }
+                </select>
+                <p className="text-xs text-muted mt-1.5">Hold Ctrl / Cmd to select multiple members.</p>
+                {selectedGuarantors.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {selectedGuarantors.map(email => (
+                      <span key={email} className="pill bg-brand-100 text-brand-800 ring-brand-200">
+                        {members.find(m => m.user_email === email)?.user_full_name || email}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-            <div className="flex justify-end">
-              <button type="submit" disabled={loading} className="btn-primary">Submit Request</button>
-            </div>
-          </form>
+              <div className="flex justify-end pt-2">
+                <button type="submit" disabled={loading || selectedGuarantors.length === 0} className="btn btn-primary">
+                  {loading ? "Submitting..." : "Submit Request"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
-      {/* Existing Loan List */}
+      {/* Loans List */}
       <div className="space-y-6">
         {loans.map((l) => {
           const totalPayable = l.installments.reduce((sum, i) => sum + i.principal_due_minor + i.interest_due_minor, 0);
@@ -165,55 +189,67 @@ export default function Loans() {
           const progressPercent = totalPayable === 0 ? 0 : Math.round((totalPaid / totalPayable) * 100);
 
           return (
-            <div key={l.id} className="card p-0 overflow-hidden">
-              <div className="p-6 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gray-50/50">
+            <div key={l.id} className="panel overflow-hidden">
+              <div className="p-5 sm:p-6 border-b border-rule flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-surface">
                 <div>
-                  <h3 className="text-lg font-bold">Loan #{l.id}</h3>
-                  <p className="text-sm text-gray-500 mt-1">{l.member_full_name} · {l.term_periods} periods · {l.interest_rate}% {l.interest_type}</p>
+                  <h3 className="font-serif text-lg font-semibold">Loan #{l.id}</h3>
+                  <p className="text-sm text-muted mt-0.5">
+                    {l.member_full_name} · {l.term_periods} periods · {l.interest_rate}% {l.interest_type}
+                  </p>
                 </div>
                 <StatusBadge status={l.status} />
               </div>
 
               {l.installments.length > 0 && (
-                <div className="p-6">
+                <div className="p-5 sm:p-6">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-6">
                     <div>
-                      <p className="text-xs text-gray-500 uppercase tracking-wide">Principal</p>
-                      <p className="font-semibold text-gray-900 money-text">{formatKES(l.principal_minor)}</p>
+                      <p className="text-xs text-muted uppercase tracking-wide mb-1">Principal</p>
+                      <p className="figure font-semibold">{formatKES(l.principal_minor)}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500 uppercase tracking-wide">Total Payable</p>
-                      <p className="font-semibold text-gray-900 money-text">{formatKES(totalPayable)}</p>
+                      <p className="text-xs text-muted uppercase tracking-wide mb-1">Total Payable</p>
+                      <p className="figure font-semibold">{formatKES(totalPayable)}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500 uppercase tracking-wide">Amount Paid</p>
-                      <p className="font-semibold text-green-600 money-text">{formatKES(totalPaid)}</p>
+                      <p className="text-xs text-muted uppercase tracking-wide mb-1">Amount Paid</p>
+                      <p className="figure font-semibold text-brand-700">{formatKES(totalPaid)}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500 uppercase tracking-wide">Remaining</p>
-                      <p className="font-semibold text-red-600 money-text">{formatKES(balance)}</p>
+                      <p className="text-xs text-muted uppercase tracking-wide mb-1">Remaining</p>
+                      <p className="figure font-semibold text-danger-700">{formatKES(balance)}</p>
                     </div>
                   </div>
                   
                   <div>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="font-medium text-gray-700">Repayment Progress</span>
-                      <span className="font-bold text-brand-600">{progressPercent}%</span>
+                    <div className="flex justify-between text-xs mb-1.5">
+                      <span className="font-medium text-ink">Repayment Progress</span>
+                      <span className="figure font-semibold text-brand-700">{progressPercent}%</span>
                     </div>
-                    <div className="w-full bg-gray-200 rounded-full h-3">
-                      <div className={`h-3 rounded-full transition-all duration-500 ${progressPercent === 100 ? 'bg-green-500' : 'bg-brand-500'}`} style={{ width: `${progressPercent}%` }}></div>
+                    <div className="w-full bg-rule rounded-full h-2.5">
+                      <div 
+                        className={`h-2.5 rounded-full transition-all duration-500 ${progressPercent === 100 ? 'bg-brand-500' : 'bg-brand-600'}`} 
+                        style={{ width: `${progressPercent}%` }}
+                      />
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Guarantors Display */}
+              {/* Guarantors */}
               {l.guarantors && l.guarantors.length > 0 && (
-                <div className="px-6 py-4 bg-gray-50 border-t border-gray-100">
-                  <p className="text-xs font-bold text-gray-500 uppercase mb-2">Guarantors</p>
+                <div className="px-5 sm:px-6 py-4 bg-paper/60 border-t border-rule">
+                  <p className="text-xs font-semibold text-muted uppercase tracking-wide mb-2">Guarantors</p>
                   <div className="flex flex-wrap gap-2">
                     {l.guarantors.map(g => (
-                      <span key={g.id} className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border ${g.status === 'approved' ? 'bg-green-50 border-green-200 text-green-700' : g.status === 'rejected' ? 'bg-red-50 border-red-200 text-red-700' : 'bg-yellow-50 border-yellow-200 text-yellow-700'}`}>
+                      <span 
+                        key={g.id} 
+                        className={`pill ${
+                          g.status === 'approved' ? 'bg-brand-50 text-brand-800 ring-brand-200' :
+                          g.status === 'rejected' ? 'bg-danger-50 text-danger-700 ring-danger-100' :
+                          'bg-gold-50 text-gold-800 ring-gold-100'
+                        }`}
+                      >
                         {g.member_name} · {formatKES(g.amount_guaranteed_minor)} · {g.status}
                       </span>
                     ))}
@@ -221,51 +257,59 @@ export default function Loans() {
                 </div>
               )}
 
+              {/* Admin actions */}
               {role === "admin" && (
-                <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex flex-col md:flex-row gap-4 items-center justify-between">
-                  <div className="flex gap-2 w-full md:w-auto">
+                <div className="px-5 sm:px-6 py-4 bg-paper/60 border-t border-rule flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+                  <div className="flex gap-2">
                     {l.status === 'requested' && (
                       <>
-                        <button onClick={() => act(l.id, "approve")} className="btn-primary py-2 px-6 bg-blue-600 hover:bg-blue-500">Approve</button>
-                        <button onClick={() => act(l.id, "reject")} className="btn-danger py-2 px-6">Reject</button>
+                        <button onClick={() => act(l.id, "approve")} className="btn btn-primary btn-sm">Approve</button>
+                        <button onClick={() => act(l.id, "reject")} className="btn btn-danger btn-sm">Reject</button>
                       </>
                     )}
                     {l.status === 'approved' && (
-                      <button onClick={() => act(l.id, "disburse")} className="btn-primary py-2 px-6 bg-green-600 hover:bg-green-500">Disburse Funds</button>
+                      <button onClick={() => act(l.id, "disburse")} className="btn btn-primary btn-sm">Disburse Funds</button>
                     )}
                   </div>
                 </div>
               )}
 
+              {/* Member pay button */}
               {role === "member" && (l.status === "disbursed" || l.status === "repaying") && (
-                <div className="px-6 py-4 bg-brand-50 border-t border-brand-100 flex flex-col md:flex-row justify-between items-center gap-4">
+                <div className="px-5 sm:px-6 py-4 bg-brand-50 border-t border-brand-100 flex flex-col md:flex-row justify-between items-center gap-3">
                   <p className="text-sm font-medium text-brand-900">Pay directly from your phone via M-Pesa.</p>
-                  <button onClick={() => navigate("/pay")} className="btn-primary w-full md:w-auto shadow-md">Pay via M-Pesa</button>
+                  <button onClick={() => navigate("/pay")} className="btn btn-primary w-full md:w-auto">Pay via M-Pesa</button>
                 </div>
               )}
 
+              {/* Schedule */}
               {l.installments.length > 0 && (
-                <div className="p-6 border-t border-gray-100 bg-white">
-                  <h4 className="text-sm font-bold text-gray-900 mb-3">Repayment Schedule</h4>
-                  <div className="table-wrapper">
-                    <table className="table-base">
+                <div className="p-5 sm:p-6 border-t border-rule bg-surface">
+                  <h4 className="font-serif text-base font-semibold mb-3">Repayment Schedule</h4>
+                  <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
+                    <table className="dt">
                       <thead>
                         <tr>
-                          <th className="table-th">#</th>
-                          <th className="table-th">Due Date</th>
-                          <th className="table-th text-right">Principal</th>
-                          <th className="table-th text-right">Interest</th>
+                          <th>#</th>
+                          <th>Due Date</th>
+                          <th className="text-right">Principal</th>
+                          <th className="text-right">Interest</th>
+                          <th className="text-right">Status</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {l.installments.map((i) => (
-                          <tr key={i.id}>
-                            <td className="table-td">{i.sequence}</td>
-                            <td className="table-td">{i.due_date}</td>
-                            <td className="table-td text-right money-text">{formatKES(i.principal_due_minor)}</td>
-                            <td className="table-td text-right money-text">{formatKES(i.interest_due_minor)}</td>
-                          </tr>
-                        ))}
+                      <tbody>
+                        {l.installments.map((i) => {
+                          const isPaid = i.principal_paid_minor >= i.principal_due_minor && i.interest_paid_minor >= i.interest_due_minor;
+                          return (
+                            <tr key={i.id}>
+                              <td className="figure">{i.sequence}</td>
+                              <td>{i.due_date}</td>
+                              <td className="text-right figure">{formatKES(i.principal_due_minor)}</td>
+                              <td className="text-right figure">{formatKES(i.interest_due_minor)}</td>
+                              <td className="text-right"><StatusBadge status={isPaid ? "paid" : "pending"} /></td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -274,6 +318,12 @@ export default function Loans() {
             </div>
           );
         })}
+
+        {loans.length === 0 && (
+          <div className="panel p-12 text-center">
+            <p className="text-muted text-sm">No loans have been requested yet.</p>
+          </div>
+        )}
       </div>
     </Layout>
   );
