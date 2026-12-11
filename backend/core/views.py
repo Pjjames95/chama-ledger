@@ -1464,3 +1464,17 @@ class FlagResolveView(APIView):
         flag.reviewed_by = request.user
         flag.save()
         return Response({"detail": f"Flag marked as {action}."})
+
+class MpesaConfigCheckView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def get(self, request):
+        from django.conf import settings
+        return Response({
+            "environment": settings.MPESA_ENVIRONMENT,
+            "shortcode": settings.MPESA_SHORTCODE,
+            "express_shortcode": getattr(settings, "MPESA_EXPRESS_SHORTCODE", None),
+            "callback_url": settings.MPESA_CALLBACK_URL,
+            "consumer_key_prefix": settings.MPESA_CONSUMER_KEY[:8] + "..." if settings.MPESA_CONSUMER_KEY else "MISSING",
+            "passkey_set": bool(settings.MPESA_PASSKEY),
+        })

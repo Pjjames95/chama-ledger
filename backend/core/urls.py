@@ -1,6 +1,6 @@
 from django.urls import path
 from .views import (
-    AdminRegisterMemberView, ApprovalRequestActionView, ApprovalRequestListView, AttendanceUpdateView, CastVoteView, ChangePasswordView, CloseVoteView, CloseVoteView, ComplianceSummaryView, DisputeListCreateView, DisputeResolveView, FinancialHealthView, FlagListView, FlagResolveView, GroupStatementView, HealthView, GroupView, GroupSettingsView, InvestmentDetailView, InvestmentListCreateView, LoanEligibilityView, LoanPenaltyAccrualView, ManualMatchView, MarkNotificationReadView, MchezoHistoryView, MeetingListCreateView, MemberExitView, MemberNextDueView, MemberSummaryView, MemberStatementView, MembershipListView, MyGuaranteesView, MyObligationHistoryView, MyObligationView, SettingsAuditView,
+    AdminRegisterMemberView, ApprovalRequestActionView, ApprovalRequestListView, AttendanceUpdateView, CastVoteView, ChangePasswordView, CloseVoteView, CloseVoteView, ComplianceSummaryView, DisputeListCreateView, DisputeResolveView, FinancialHealthView, FlagListView, FlagResolveView, GroupStatementView, HealthView, GroupView, GroupSettingsView, InvestmentDetailView, InvestmentListCreateView, LoanEligibilityView, LoanPenaltyAccrualView, ManualMatchView, MarkNotificationReadView, MchezoHistoryView, MeetingListCreateView, MemberExitView, MemberNextDueView, MemberSummaryView, MemberStatementView, MembershipListView, MpesaConfigCheckView, MyGuaranteesView, MyObligationHistoryView, MyObligationView, SettingsAuditView,
     JournalListView, MemberBalanceView, GroupTotalsView, ReversalView,
     ContributionListView, CashContributionCreateView, ContributionVoidView,
     ActivityFeedView, MyContributionsView,
@@ -77,4 +77,5 @@ urlpatterns = [
     path("approvals/<int:request_id>/action/", ApprovalRequestActionView.as_view(), name="approval-action"),
     path("flags/", FlagListView.as_view(), name="flag-list"),
     path("flags/<int:flag_id>/resolve/", FlagResolveView.as_view(), name="flag-resolve"),
+    path("mpesa/config-check/", MpesaConfigCheckView.as_view(), name="mpesa-config-check"),
 ]
