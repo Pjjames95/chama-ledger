@@ -3,11 +3,9 @@
 @import "@fontsource-variable/source-serif-4/opsz.css";
 
 @theme {
-  /* Typography */
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Source Serif 4 Variable", ui-serif, Georgia, serif;
 
-  /* Paper surfaces (background) */
   --color-paper: #f1f4ee;
   --color-surface: #fbfcfa;
   --color-ink: #14291f;
@@ -15,7 +13,6 @@
   --color-rule: #dbe2d8;
   --color-rule-strong: #bcc9bf;
 
-  /* Brand green (unchanged from your current palette) */
   --color-brand-50: #eef6f1;
   --color-brand-100: #d8ebdf;
   --color-brand-200: #b1d6c0;
@@ -28,7 +25,6 @@
   --color-brand-900: #0a3a2a;
   --color-brand-950: #062319;
 
-  /* Semantic tones */
   --color-danger-50: #fdf1ef;
   --color-danger-100: #fbdcd7;
   --color-danger-500: #d4402f;
@@ -47,11 +43,9 @@
   --color-info-600: #2563a8;
   --color-info-700: #1d4f8c;
 
-  /* Elevation */
   --shadow-pop: 0 12px 32px -8px rgb(20 41 31 / 0.28), 0 2px 8px rgb(20 41 31 / 0.08);
   --shadow-sheet: 0 -8px 40px -8px rgb(20 41 31 / 0.35);
 
-  /* Animations */
   --animate-pop: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-fade: fade 0.16s ease-out both;
   --animate-drawer: drawer 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -102,7 +96,7 @@
 }
 
 @layer components {
-  /* Serif tabular figures — use for all money */
+  /* Figures — serif tabular numerals for money */
   .figure {
     font-family: var(--font-serif);
     font-variant-numeric: lining-nums tabular-nums;
@@ -111,13 +105,15 @@
   }
   .num { font-variant-numeric: tabular-nums; }
 
-  /* Surfaces */
+  /* Surfaces — define these purely with Tailwind utilities */
   .panel {
     @apply bg-surface rounded-2xl ring-1 ring-rule;
   }
-  .panel-pad { @apply p-5 sm:p-6; }
+  .panel-pad {
+    @apply p-5 sm:p-6;
+  }
 
-  /* Buttons — keep your existing names, apply the reference's restraint */
+  /* Buttons */
   .btn {
     @apply inline-flex h-10 select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-semibold transition-[background-color,box-shadow,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
   }
@@ -162,36 +158,56 @@
     @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset;
   }
 
-  /* Ledger tables */
-  .dt {
-    @apply w-full border-collapse text-sm;
-  }
+  /* Tables */
+  .dt { @apply w-full border-collapse text-sm; }
   .dt thead th {
     @apply whitespace-nowrap border-b-2 border-ink/80 bg-surface px-4 py-3 text-left text-[13px] font-semibold text-muted;
   }
-  .dt tbody td {
-    @apply border-b border-rule px-4 py-3.5 align-middle text-ink;
-  }
+  .dt tbody td { @apply border-b border-rule px-4 py-3.5 align-middle text-ink; }
   .dt tbody tr:last-child td { @apply border-b-0; }
   .dt tbody tr { @apply transition-colors; }
   .dt tbody tr:hover { @apply bg-brand-50/60; }
+}
 
-  /* Backwards-compat: your existing pages use these names */
-  .card { @apply panel panel-pad; }
-  .btn-secondary-legacy { @apply btn btn-secondary; }
-  .table-wrapper { @apply panel overflow-hidden; }
-  .table-base { @apply dt; }
-  .table-th { @apply whitespace-nowrap border-b-2 border-ink/80 bg-surface px-4 py-3 text-left text-[13px] font-semibold text-muted; }
-  .table-td { @apply border-b border-rule px-4 py-3.5 align-middle text-ink; }
-  .form-label { @apply label; }
-  .input-field { @apply input; }
-  .money-text { @apply figure; }
+/* Backwards-compat aliases — defined as PLAIN utilities, not @apply of custom classes */
+@utility card {
+  @apply bg-surface rounded-2xl ring-1 ring-rule p-5 sm:p-6;
+}
 
-  @media (max-width: 640px) {
-    .btn { @apply h-11; }
-    .btn-sm { @apply h-9; }
-    .btn-icon { @apply size-10; }
-    .input { @apply h-11 text-base; }
-    textarea.input { @apply h-auto; }
-  }
+@utility table-wrapper {
+  @apply rounded-2xl ring-1 ring-rule bg-surface overflow-hidden;
+}
+
+@utility table-base {
+  @apply w-full border-collapse text-sm;
+}
+
+@utility table-th {
+  @apply whitespace-nowrap border-b-2 border-ink/80 bg-surface px-4 py-3 text-left text-[13px] font-semibold text-muted;
+}
+
+@utility table-td {
+  @apply border-b border-rule px-4 py-3.5 align-middle text-ink;
+}
+
+@utility form-label {
+  @apply mb-1.5 block text-[13px] font-medium text-ink;
+}
+
+@utility input-field {
+  @apply block h-10 w-full rounded-lg bg-surface px-3 text-sm text-ink ring-1 ring-inset ring-rule-strong transition-shadow placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-600 disabled:cursor-not-allowed disabled:bg-paper disabled:text-muted;
+}
+
+@utility money-text {
+  font-family: var(--font-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 640px) {
+  .btn { @apply h-11; }
+  .btn-sm { @apply h-9; }
+  .btn-icon { @apply size-10; }
+  .input { @apply h-11 text-base; }
+  textarea.input { @apply h-auto; }
 }
