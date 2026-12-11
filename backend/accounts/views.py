@@ -52,35 +52,35 @@ class RegisterView(APIView):
 
 
 class LoginView(APIView):
-    permission_classes = [] # Allow anyone to hit login
     authentication_classes = []
+    permission_classes = [AllowAny]
 
     def post(self, request):
         email = request.data.get("email")
         password = request.data.get("password")
-        
-        print(f"DEBUG LOGIN ATTEMPT: email={email}, password_length={len(password) if password else 0}")
 
         try:
             user = authenticate(request, email=email, password=password)
         except PermissionError as e:
-            print(f"DEBUG LOGIN SUSPENDED: {e}")
-            return Response({"detail": str(e)}, status=403)
-        except Exception as e:
-            print(f"DEBUG LOGIN EXCEPTION: {e}")
-            return Response({"detail": "Server error during login."}, status=500)
+            code = str(e)
+            if code == "suspended":
+                return Response(
+                    {"detail": "Your account has been suspended.", "code": "suspended"},
+                    status=403,
+                )
+            if code == "pending":
+                return Response(
+                    {"detail": "Your account is pending admin approval.", "code": "pending"},
+                    status=403,
+                )
 
         if user is None:
-            print(f"DEBUG LOGIN FAILED: Invalid credentials for {email}")
-            return Response({"detail": "Invalid email or password."}, status=401)
-        
-        print(f"DEBUG LOGIN SUCCESS: {user.email}")
+            return Response({"detail": "Invalid credentials."}, status=401)
+
         token, _ = Token.objects.get_or_create(user=user)
-        
-        # Include the role for the frontend
         membership = user.memberships.first()
         role = membership.role if membership else "member"
-        
+
         return Response({
             "token": token.key,
             "user": {
@@ -90,8 +90,8 @@ class LoginView(APIView):
                 "phone_number": user.phone_number,
                 "is_staff": user.is_staff,
                 "role": role,
-                "must_change_password": getattr(user, 'must_change_password', False)
-            }
+                "must_change_password": getattr(user, "must_change_password", False),
+            },
         })
 
 

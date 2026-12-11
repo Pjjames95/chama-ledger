@@ -9,23 +9,22 @@ class EmailBackend(ModelBackend):
         login_email = email or username
         if login_email is None or password is None:
             return None
-        
         try:
             user = User.objects.get(email=login_email)
         except User.DoesNotExist:
-            # Run the default hasher to mitigate timing attacks
-            User().set_password(password)
+            User().set_password(password)  # mitigate timing attacks
             return None
-            
+
         if not user.check_password(password):
             return None
-            
         if not user.is_active:
             return None
 
-        # Check membership status ONLY if a membership exists
         membership = Membership.objects.filter(user=user).first()
-        if membership and membership.status == Membership.STATUS_SUSPENDED:
-            raise PermissionError("Your account has been suspended. Contact your treasurer.")
-        
+        if membership:
+            if membership.status == Membership.STATUS_SUSPENDED:
+                raise PermissionError("suspended")
+            if membership.status == Membership.STATUS_PENDING:
+                raise PermissionError("pending")
+
         return user if self.user_can_authenticate(user) else None

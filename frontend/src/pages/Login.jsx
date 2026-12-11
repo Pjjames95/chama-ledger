@@ -19,15 +19,17 @@ export default function Login() {
     try {
       const res = await api.post("/auth/login/", { email, password });
       login(res.data.token, res.data.user);
-      
+
       if (res.data.user.must_change_password) {
         navigate("/change-password");
       } else {
         navigate("/dashboard");
       }
     } catch (err) {
-      // Check if the backend specifically flagged them as suspended
-      if (err.response?.status === 403 && err.response?.data?.code === "suspended") {
+      const code = err.response?.data?.code;
+      if (code === "pending") {
+        navigate("/pending-approval");
+      } else if (code === "suspended") {
         navigate("/suspended");
       } else {
         setError(err.response?.data?.detail || "Invalid email or password.");
