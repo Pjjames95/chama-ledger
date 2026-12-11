@@ -16,6 +16,7 @@ export default function Loans() {
   
   const [form, setForm] = useState({ principal_minor: "", purpose: "", term_periods: 3 });
   const [selectedGuarantors, setSelectedGuarantors] = useState([]);
+  const [guarantorDropdownOpen, setGuarantorDropdownOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   
   const { user } = useAuth();
@@ -72,6 +73,14 @@ export default function Loans() {
     } catch (err) {
       showToast(JSON.stringify(err.response?.data || err.message), "error");
     }
+  };
+
+  const toggleGuarantor = (email) => {
+    setSelectedGuarantors(prev => 
+      prev.includes(email) 
+        ? prev.filter(e => e !== email)
+        : [...prev, email]
+    );
   };
 
   return (
@@ -138,36 +147,80 @@ export default function Loans() {
                 </div>
               </div>
 
-              <div>
+              {/* Guarantor Selection — Custom Dropdown */}
+              <div className="relative">
                 <label className="label">Select Guarantors (min 1)</label>
-                <select 
-                  multiple 
-                  className="input h-auto py-2 min-h-[7rem]"
-                  value={selectedGuarantors}
-                  onChange={(e) => {
-                    const options = [...e.target.selectedOptions];
-                    setSelectedGuarantors(options.map(o => o.value));
-                  }}
-                >
-                  {members
-                    .filter(m => m.user_email !== user.email)
-                    .map(m => (
-                      <option key={m.id} value={m.user_email} className="py-1.5">
-                        {m.user_full_name} — {m.user_email}
-                      </option>
-                    ))
-                  }
-                </select>
-                <p className="text-xs text-muted mt-1.5">Hold Ctrl / Cmd to select multiple members.</p>
-                {selectedGuarantors.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {selectedGuarantors.map(email => (
-                      <span key={email} className="pill bg-brand-100 text-brand-800 ring-brand-200">
-                        {members.find(m => m.user_email === email)?.user_full_name || email}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setGuarantorDropdownOpen(!guarantorDropdownOpen)}
+                    className="input flex items-center justify-between text-left min-h-[44px] py-2"
+                  >
+                    {selectedGuarantors.length === 0 ? (
+                      <span className="text-muted">Select members...</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedGuarantors.map(email => {
+                          const member = members.find(m => m.user_email === email);
+                          return (
+                            <span key={email} className="pill bg-brand-100 text-brand-800 ring-brand-200 text-xs">
+                              {member?.user_full_name || email}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleGuarantor(email);
+                                }}
+                                className="ml-1 hover:text-brand-900"
+                              >
+                                ✕
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <svg className={`size-4 text-muted transition-transform ${guarantorDropdownOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m6 9 6 6 6-6"/>
+                    </svg>
+                  </button>
+
+                  {guarantorDropdownOpen && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setGuarantorDropdownOpen(false)} />
+                      <div className="absolute z-20 mt-1 w-full max-h-60 overflow-auto rounded-xl bg-surface shadow-pop ring-1 ring-rule">
+                        <div className="p-2">
+                          {members
+                            .filter(m => m.user_email !== user.email)
+                            .map(m => {
+                              const isSelected = selectedGuarantors.includes(m.user_email);
+                              return (
+                                <label 
+                                  key={m.id} 
+                                  className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${isSelected ? "bg-brand-50" : "hover:bg-paper"}`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isSelected}
+                                    onChange={() => toggleGuarantor(m.user_email)}
+                                    className="rounded border-rule-strong text-brand-600 focus:ring-brand-500"
+                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium truncate">{m.user_full_name}</p>
+                                    <p className="text-xs text-muted truncate">{m.user_email}</p>
+                                  </div>
+                                </label>
+                              );
+                            })
+                          }
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+                
+                <p className="text-xs text-muted mt-1.5">Select at least one member to guarantee this loan.</p>
               </div>
 
               <div className="flex justify-end pt-2">
