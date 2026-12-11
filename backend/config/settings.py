@@ -7,8 +7,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 env = environ.Env(
     DEBUG=(bool, False),
-    ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
-    CORS_ALLOWED_ORIGINS=(list, ["http://localhost:5173"]),
+    ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1", "chama-ledger-ryuv.onrender.com", "chama-ledger-lilac.vercel.app"]),
+    CORS_ALLOWED_ORIGINS=(list, ["http://localhost:5173", "https://chama-ledger-lilac.vercel.app"]),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
