@@ -15,7 +15,7 @@
   --color-rule: #dbe2d8;
   --color-rule-strong: #bcc9bf;
 
-  /* Brand — BLUE (your original palette) */
+  /* Brand — BLUE */
   --color-brand-50: #eff6ff;
   --color-brand-100: #dbeafe;
   --color-brand-200: #bfdbfe;
@@ -127,10 +127,11 @@
   }
 
   /* ============================================================
-     BUTTONS — layered depth, smooth motion, clear feedback
+     BUTTONS — ALL BUTTONS USE THE PILL DESIGN
+     Rounded-full, gradient, layered depth, shine sweep
      ============================================================ */
   .btn {
-    @apply relative inline-flex h-10 select-none items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-lg px-4 text-sm font-semibold;
+    @apply relative inline-flex h-11 select-none items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-full px-6 text-sm font-semibold;
     transition-property: background-color, box-shadow, transform, opacity;
     transition-duration: 200ms;
     transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -148,7 +149,7 @@
     @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-paper;
   }
 
-  /* ----- PRIMARY — blue gradient + shine + layered shadow ----- */
+  /* ----- PRIMARY — blue gradient pill with shine ----- */
   .btn-primary {
     @apply text-white;
     background-image: linear-gradient(to bottom, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%);
@@ -197,7 +198,7 @@
     transform: translateX(100%);
   }
 
-  /* ----- SECONDARY — soft surface with inset definition ----- */
+  /* ----- SECONDARY — white pill with subtle ring and shadow ----- */
   .btn-secondary {
     @apply text-ink bg-surface ring-1 ring-inset ring-rule-strong;
     box-shadow:
@@ -217,9 +218,9 @@
     box-shadow: inset 0 1px 3px rgb(20 41 31 / 0.10);
   }
 
-  /* ----- GHOST ----- */
+  /* ----- GHOST — no background, pill shape on hover ----- */
   .btn-ghost {
-    @apply text-muted;
+    @apply text-muted rounded-full;
   }
   .btn-ghost:hover:not(:disabled) {
     @apply bg-brand-50 text-ink;
@@ -228,7 +229,7 @@
     @apply bg-brand-100;
   }
 
-  /* ----- DANGER ----- */
+  /* ----- DANGER — red gradient pill ----- */
   .btn-danger {
     @apply text-white;
     background-image: linear-gradient(to bottom, #ef4444 0%, #dc2626 50%, #b91c1c 100%);
@@ -255,18 +256,18 @@
     box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.28);
   }
 
-  /* ----- SIZES ----- */
+  /* ----- SIZES — all pill-shaped ----- */
   .btn-sm {
-    @apply h-8 rounded-md px-3 text-[13px];
+    @apply h-9 rounded-full px-4 text-[13px];
   }
   .btn-lg {
-    @apply h-12 rounded-xl px-6 text-base;
+    @apply h-12 rounded-full px-8 text-base;
   }
   .btn-icon {
-    @apply size-9 shrink-0 p-0;
+    @apply size-11 shrink-0 rounded-full p-0;
   }
   .btn-icon.btn-sm {
-    @apply size-8;
+    @apply size-9;
   }
 
   /* ----- LOADING STATE ----- */
@@ -295,10 +296,10 @@
     @apply mb-1.5 block text-[13px] font-medium text-ink;
   }
   .input {
-    @apply block h-10 w-full rounded-lg bg-surface px-3 text-sm text-ink ring-1 ring-inset ring-rule-strong transition-shadow placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-600 disabled:cursor-not-allowed disabled:bg-paper disabled:text-muted;
+    @apply block h-11 w-full rounded-full bg-surface px-5 text-sm text-ink ring-1 ring-inset ring-rule-strong transition-shadow placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-600 disabled:cursor-not-allowed disabled:bg-paper disabled:text-muted;
   }
   textarea.input {
-    @apply h-auto min-h-24 py-2.5 leading-relaxed;
+    @apply h-auto min-h-24 rounded-2xl py-3 leading-relaxed;
   }
   select.input {
     @apply appearance-none pr-9;
@@ -311,7 +312,7 @@
      ALERTS
      ============================================================ */
   .alert {
-    @apply flex items-start gap-3 rounded-xl p-3.5 text-sm ring-1 ring-inset;
+    @apply flex items-start gap-3 rounded-2xl p-3.5 text-sm ring-1 ring-inset;
   }
   .alert-error { @apply bg-danger-50 text-danger-700 ring-danger-100; }
   .alert-warn  { @apply bg-gold-50 text-gold-800 ring-gold-100; }
@@ -319,7 +320,7 @@
   .alert-success { @apply bg-brand-50 text-brand-800 ring-brand-100; }
 
   /* ============================================================
-     PILLS
+     PILLS — already pill-shaped
      ============================================================ */
   .pill {
     @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset;
@@ -350,8 +351,7 @@
 
 /* ============================================================
    BACKWARDS-COMPAT UTILITIES
-   These use @utility so Tailwind v4 can resolve them.
-   They map to the same visual as the components above.
+   Map to same visual treatment via @utility
    ============================================================ */
 
 @utility card {
@@ -379,7 +379,7 @@
 }
 
 @utility input-field {
-  @apply block h-10 w-full rounded-lg bg-surface px-3 text-sm text-ink ring-1 ring-inset ring-rule-strong transition-shadow placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-600 disabled:cursor-not-allowed disabled:bg-paper disabled:text-muted;
+  @apply block h-11 w-full rounded-full bg-surface px-5 text-sm text-ink ring-1 ring-inset ring-rule-strong transition-shadow placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-600 disabled:cursor-not-allowed disabled:bg-paper disabled:text-muted;
 }
 
 @utility money-text {
@@ -394,7 +394,7 @@
 @media (max-width: 640px) {
   .btn { @apply h-11; }
   .btn-sm { @apply h-9; }
-  .btn-icon { @apply size-10; }
-  .input { @apply h-11 text-base; }
+  .btn-icon { @apply size-11; }
+  .input { @apply h-12 text-base; }
   textarea.input { @apply h-auto; }
 }
