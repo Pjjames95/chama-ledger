@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 import random
 import calendar
+import logging
 
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -152,7 +153,7 @@ class MembershipStatusUpdateView(APIView):
             return Response({"detail": "Membership not found."}, status=404)
 
         new_status = request.data.get("status")
-        if new_status not in [Membership.STATUS_ACTIVE, Membership.STATUS_SUSPENDED]:
+        if new_status not in ["active", "suspended"]:
             return Response({"detail": "Invalid status."}, status=400)
 
         membership.status = new_status
@@ -532,15 +533,16 @@ class StkStatusView(APIView):
         })
 
 
+logger = logging.getLogger(__name__)
+
 class StkCallbackView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def post(self, request):
-        import logging
-        logger = logging.getLogger(__name__)
-        
-        logger.info(f"MPESA CALLBACK RECEIVED: {request.data}")
+        body = request.data.get("Body", {})
+        stk = body.get("stkCallback", {})
+        logger.warning(f"MPESA RESULT: Code={stk.get('ResultCode')} Desc={stk.get('ResultDesc')} CheckoutID={stk.get('CheckoutRequestID')}")
         
         try:
             handle_callback(request.data)

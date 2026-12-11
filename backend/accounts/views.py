@@ -8,20 +8,47 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.contrib.auth import authenticate
 from .serializers import RegisterSerializer, UserSerializer
+from django.contrib.auth import get_user_model
+from core.models import Group, Membership
 
+User = get_user_model()
 
 class RegisterView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
-        serializer = RegisterSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        token, _ = Token.objects.get_or_create(user=user)
-        return Response(
-            {"token": token.key, "user": UserSerializer(user).data},
-            status=status.HTTP_201_CREATED,
+        email = request.data.get("email")
+        full_name = request.data.get("full_name", "")
+        phone_number = request.data.get("phone_number", "")
+        password = request.data.get("password")
+
+        if not email or not password:
+            return Response({"detail": "Email and password are required."}, status=400)
+
+        if User.objects.filter(email=email).exists():
+            return Response({"detail": "Email already registered."}, status=400)
+
+        # Create the user
+        user = User.objects.create_user(
+            email=email, password=password,
+            full_name=full_name, phone_number=phone_number,
         )
+
+        # Attach to the group as PENDING
+        group = Group.objects.first()
+        if group:
+            Membership.objects.create(
+                group=group, user=user, 
+                role="member", 
+                status=Membership.STATUS_PENDING,
+            )
+
+        # Do NOT auto-login. Return a message instead.
+        return Response({
+            "detail": "Registration successful. Your account is pending approval by the group treasurer.",
+            "status": "pending"
+        }, status=201)
 
 
 class LoginView(APIView):

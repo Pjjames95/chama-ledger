@@ -1,4 +1,6 @@
 import json
+import base64
+import requests
 from decimal import Decimal
 from datetime import datetime
 
@@ -6,7 +8,6 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-from django_daraja.mpesa.core import MpesaClient
 
 from .models import Group, JournalEntry, PendingStkRequest, MpesaTransaction, Loan
 from .journal import write_entry
@@ -31,58 +32,23 @@ def _normalize_phone(phone):
     return p
 
 
-def _extract_response_data(response):
-    """
-    django-daraja returns an MpesaResponse object, not a plain requests.Response.
-    Different versions expose the payload differently. Try in order:
-      1. response.json()  -> dict
-      2. response.__dict__ -> dict
-      3. json.loads(str(response))  -> last resort
-    """
-    if hasattr(response, "json") and callable(response.json):
-        try:
-            data = response.json()
-            if isinstance(data, dict) and data:
-                return data
-        except Exception:
-            pass
+def _get_access_token():
+    """Fetch OAuth token from Safaricom."""
+    url = "https://api.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials"
+    if settings.MPESA_ENVIRONMENT == "sandbox":
+        url = "https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials"
 
-    raw_dict = getattr(response, "__dict__", None)
-    if isinstance(raw_dict, dict) and raw_dict:
-        for key in ("response", "_content", "data"):
-            nested = raw_dict.get(key)
-            if isinstance(nested, dict) and nested:
-                return nested
-        return raw_dict
-
-    try:
-        data = json.loads(str(response))
-        if isinstance(data, dict):
-            return data
-    except Exception:
-        pass
-
-    return {}
-
-
-def _get_case_insensitive(data, *keys):
-    """Return the first matching value across a set of candidate keys."""
-    if not isinstance(data, dict):
-        return None
-    lower = {k.lower(): v for k, v in data.items()}
-    for key in keys:
-        if key in data:
-            return data[key]
-        if key.lower() in lower:
-            return lower[key.lower()]
-    return None
+    response = requests.get(url, auth=(settings.MPESA_CONSUMER_KEY, settings.MPESA_CONSUMER_SECRET))
+    
+    if response.status_code != 200:
+        raise ValidationError(f"Failed to get M-Pesa token: {response.text}")
+    
+    return response.json().get("access_token")
 
 
 def initiate_stk(*, group, member, entry_type, amount_minor, phone_number, initiated_by):
     """
-    Fires STK Push to Safaricom and records a PendingStkRequest.
-    Returns the PendingStkRequest. Does NOT write to the journal yet —
-    that only happens on a successful callback.
+    Fires STK Push to Safaricom using manual requests to ensure exact payload control.
     """
     if entry_type not in STK_TYPES:
         raise ValidationError(f"STK Push not allowed for {entry_type!r}.")
@@ -99,50 +65,67 @@ def initiate_stk(*, group, member, entry_type, amount_minor, phone_number, initi
     if amount_kes < 1:
         raise ValidationError("Amount must be at least KES 1 (100 minor units).")
 
-    client = MpesaClient()
-    response = client.stk_push(
-        phone,
-        amount_kes,
-        account_reference=f"CHAMA-{group.id}",
-        transaction_desc=entry_type,
-        callback_url=settings.MPESA_CALLBACK_URL,
-    )
+    # 1. Generate Password & Timestamp
+    timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
+    password_str = f"{settings.MPESA_SHORTCODE}{settings.MPESA_PASSKEY}{timestamp}"
+    password = base64.b64encode(password_str.encode()).decode()
 
-    # --- Detect HTTP-level failure before parsing ---
-    response_status = getattr(response, "status_code", 200)
-    if response_status >= 400:
-        try:
-            error_body = response.json()
-        except Exception:
-            error_body = getattr(response, "text", str(response))
-        raise ValidationError(
-            f"STK Push failed: status={response_status} body={error_body}"
-        )
+    # 2. Get Access Token
+    access_token = _get_access_token()
 
-    data = _extract_response_data(response)
+    # 3. Construct Payload
+    # Determine Transaction Type
+    if getattr(settings, "MPESA_TRANSACTION_TYPE", "") == "CustomerBuyGoodsOnline":
+        transaction_type = "CustomerBuyGoodsOnline"
+        party_b = getattr(settings, "MPESA_TILL_NUMBER", settings.MPESA_SHORTCODE)
+    else:
+        transaction_type = "CustomerPayBillOnline"
+        party_b = settings.MPESA_SHORTCODE
 
-    # If Daraja returned an errorCode despite HTTP 200, surface it
-    error_code = _get_case_insensitive(data, "errorCode", "error_code")
-    if error_code:
-        error_msg = _get_case_insensitive(data, "errorMessage", "error_message") or "Unknown Daraja error"
-        raise ValidationError(f"STK Push failed: {error_code} - {error_msg}")
+    # Allow overriding via env if needed
+    if hasattr(settings, "MPESA_TRANSACTION_TYPE"):
+        transaction_type = settings.MPESA_TRANSACTION_TYPE
 
-    checkout_id = _get_case_insensitive(data, "CheckoutRequestID", "checkout_request_id")
-    merchant_id = _get_case_insensitive(data, "MerchantRequestID", "merchant_request_id")
+    payload = {
+        "BusinessShortCode": settings.MPESA_SHORTCODE,
+        "Password": password,
+        "Timestamp": timestamp,
+        "TransactionType": transaction_type,
+        "Amount": amount_kes,
+        "PartyA": phone,
+        "PartyB": party_b,
+        "PhoneNumber": phone,
+        "CallBackURL": settings.MPESA_CALLBACK_URL,
+        "AccountReference": f"CHAMA-{group.id}",
+        "TransactionDesc": entry_type,
+    }
 
-    if not checkout_id:
-        raise ValidationError(
-            f"STK Push returned no CheckoutRequestID. Raw data: {data}"
-        )
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json"
+    }
 
+    # 4. Send to Safaricom
+    stk_url = "https://api.safaricom.co.ke/mpesa/stkpush/v1/processrequest"
+    if settings.MPESA_ENVIRONMENT == "sandbox":
+        stk_url = "https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest"
+
+    response = requests.post(stk_url, json=payload, headers=headers)
+    data = response.json()
+
+    if response.status_code != 200 or "CheckoutRequestID" not in data:
+        error_msg = data.get("errorMessage", response.text)
+        raise ValidationError(f"STK Push failed: {error_msg}")
+
+    # 5. Save Pending Request
     return PendingStkRequest.objects.create(
         group=group,
         member=member,
         entry_type=entry_type,
         amount_minor=int(amount_minor),
         phone_number=phone,
-        checkout_request_id=checkout_id,
-        merchant_request_id=merchant_id or "",
+        checkout_request_id=data["CheckoutRequestID"],
+        merchant_request_id=data.get("MerchantRequestID", ""),
         created_by=initiated_by,
     )
 
@@ -151,7 +134,6 @@ def handle_callback(payload: dict):
     """
     Called from the callback view with the raw JSON body.
     Idempotent: if the receipt already exists, does nothing.
-    Returns (status_str, message).
     """
     body = payload.get("Body", {})
     stk = body.get("stkCallback", {})
@@ -183,13 +165,13 @@ def handle_callback(payload: dict):
         try:
             amount_minor = int(Decimal(str(raw_amount)) * 100)
         except Exception:
-            amount_minor = req.amount_minor # Fallback to the requested amount
+            amount_minor = req.amount_minor
             
         phone = str(meta.get("PhoneNumber", req.phone_number))
         
         req.mpesa_receipt = receipt
 
-        # 1. Log the raw M-Pesa transaction for the Reconciliation module
+        # 1. Log the raw M-Pesa transaction
         mp_tx, created = MpesaTransaction.objects.get_or_create(
             receipt_number=receipt,
             defaults={
@@ -205,7 +187,7 @@ def handle_callback(payload: dict):
             req.save()
             return "duplicate", "Receipt already recorded"
 
-        # 2. Route to journal based on entry_type
+        # 2. Route to journal
         if req.entry_type == JournalEntry.TYPE_LOAN_REPAYMENT:
             loan = (
                 Loan.objects.filter(
@@ -217,10 +199,7 @@ def handle_callback(payload: dict):
                 req.status = PendingStkRequest.STATUS_FAILED
                 req.result_desc = "No active loan for this member"
                 req.save()
-                
-                # Clean up the M-Pesa tx so it doesn't sit as "matched"
                 mp_tx.delete()
-                
                 return "failed", "No active loan"
                 
             entry = record_repayment(
@@ -245,7 +224,7 @@ def handle_callback(payload: dict):
                 created_by=req.created_by,
             )
             
-        # 3. Mark the M-Pesa transaction as matched
+        # 3. Mark as matched
         mp_tx.status = MpesaTransaction.STATUS_MATCHED
         mp_tx.matched_journal_entry = entry
         mp_tx.save()
