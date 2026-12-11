@@ -47,7 +47,7 @@ export default function Announcements() {
               <label className="block text-sm font-medium mb-1">Message</label>
               <textarea required rows={4} className="input-field" value={form.message} onChange={e => setForm({...form, message: e.target.value})} />
             </div>
-            <button type="submit" className="btn-primary">Send Broadcast</button>
+            <button type="submit" className="btn btn-primary">Send Broadcast</button>
           </form>
         </div>
       </div>

@@ -49,7 +49,7 @@ export default function Mchezo() {
             </div>
 
             <div className="text-center">
-              <button onClick={handleSpin} disabled={spinning || !amount} className="btn-primary w-48 h-12 text-lg rounded-full shadow-lg">
+              <button onClick={handleSpin} disabled={spinning || !amount} className="btn btn-primary w-48 h-12 text-lg rounded-full shadow-lg">
                 {spinning ? "Spinning..." : "SPIN THE WHEEL"}
               </button>
             </div>

@@ -35,7 +35,7 @@ export default function Register() {
             Your account has been created successfully. 
             Please wait for the group treasurer to approve your membership before you can log in.
           </p>
-          <Link to="/login" className="btn-primary w-full">Back to Login</Link>
+          <Link to="/login" className="btn btn-primary w-full">Back to Login</Link>
         </div>
       </div>
     );
@@ -66,7 +66,7 @@ export default function Register() {
             <label className="form-label">Password</label>
             <input name="password" type="password" required className="input-field" value={form.password} onChange={handleChange} />
           </div>
-          <button type="submit" disabled={loading} className="btn-primary w-full mt-4">
+          <button type="submit" disabled={loading} className="btn btn-primary w-full mt-4">
             {loading ? "Creating Account..." : "Request to Join"}
           </button>
         </form>

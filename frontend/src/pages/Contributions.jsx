@@ -127,7 +127,7 @@ export default function Contributions() {
             </div>
             
             <div className="flex justify-end border-t border-gray-200 pt-4">
-              <button type="submit" disabled={loading} className="btn-primary min-w-[140px]">
+              <button type="submit" disabled={loading} className="btn btn-primary min-w-[140px]">
                 {loading ? "Recording..." : "Record Contribution"}
               </button>
             </div>
@@ -154,8 +154,8 @@ export default function Contributions() {
           </div>
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
-          <button onClick={clearFilters} className="btn-secondary flex-1 sm:flex-none">Clear</button>
-          <button onClick={load} className="btn-primary flex-1 sm:flex-none">Apply Filters</button>
+          <button onClick={clearFilters} className="btn btn-secondary flex-1 sm:flex-none">Clear</button>
+          <button onClick={load} className="btn btn-primary flex-1 sm:flex-none">Apply Filters</button>
         </div>
       </div>
 

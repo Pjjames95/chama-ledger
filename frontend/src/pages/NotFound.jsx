@@ -8,7 +8,7 @@ export default function NotFound() {
       <p className="text-gray-500 mb-8 text-center max-w-md">
         The page you are looking for doesn't exist or has been moved.
       </p>
-      <Link to="/dashboard" className="btn-primary px-8">Return to Dashboard</Link>
+      <Link to="/dashboard" className="btn btn-primary px-8">Return to Dashboard</Link>
     </div>
   );
 }

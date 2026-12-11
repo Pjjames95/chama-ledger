@@ -82,8 +82,8 @@ export default function Journal() {
           </div>
         </div>
         <div className="flex gap-2 w-full lg:w-auto">
-          <button onClick={clearFilters} className="btn-secondary flex-1 lg:flex-none">Clear</button>
-          <button onClick={load} className="btn-primary flex-1 lg:flex-none">Apply Filters</button>
+          <button onClick={clearFilters} className="btn btn-secondary flex-1 lg:flex-none">Clear</button>
+          <button onClick={load} className="btn btn-primary flex-1 lg:flex-none">Apply Filters</button>
         </div>
       </div>
 

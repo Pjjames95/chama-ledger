@@ -44,7 +44,7 @@ export default function Settings() {
           <h1 className="text-2xl font-bold">Group Settings</h1>
           <p className="text-gray-500 mt-1">Configure the group's financial rules and expectations.</p>
         </div>
-        {isAdmin && <button onClick={handleSave} className="btn-primary">Save Changes</button>}
+        {isAdmin && <button onClick={handleSave} className="btn btn-primary">Save Changes</button>}
       </div>
 
       <div className="card mb-8">

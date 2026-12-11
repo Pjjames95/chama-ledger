@@ -13,7 +13,7 @@ export default function Suspended() {
         <p className="text-gray-500 text-xs mb-6">
           If you believe this is a mistake, please contact your Chama administrator directly.
         </p>
-        <Link to="/login" className="btn-primary w-full">Return to Login</Link>
+        <Link to="/login" className="btn btn-primary w-full">Return to Login</Link>
       </div>
     </div>
   );

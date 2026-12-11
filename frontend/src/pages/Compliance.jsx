@@ -83,7 +83,7 @@ export default function Compliance() {
         </div>
         <div className="card bg-gray-50 border border-dashed border-gray-300 text-center py-12">
           <p className="text-gray-500 mb-4">No obligations have been generated for this period.</p>
-          <button onClick={handleGenerate} disabled={generating} className="btn-primary">
+          <button onClick={handleGenerate} disabled={generating} className="btn btn-primary">
             {generating ? "Generating..." : "Generate Monthly Obligations"}
           </button>
         </div>
@@ -98,7 +98,7 @@ export default function Compliance() {
           <h1 className="text-2xl font-bold">Contribution Compliance</h1>
           <p className="text-gray-500 mt-1">Period: {data.period_start} to {data.period_end}</p>
         </div>
-        <button onClick={handleGenerate} disabled={generating} className="btn-secondary">
+        <button onClick={handleGenerate} disabled={generating} className="btn btn-secondary">
           {generating ? "Generating..." : "Generate Monthly Obligations"}
         </button>
       </div>

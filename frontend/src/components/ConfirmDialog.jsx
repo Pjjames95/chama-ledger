@@ -22,7 +22,7 @@ export default function ConfirmDialog({ isOpen, title, message, confirmText = "C
         <h3 className={`text-lg font-bold mb-2 ${isDanger ? "text-red-600" : "text-gray-900"}`}>{title}</h3>
         <p className="text-sm text-gray-600 mb-6">{message}</p>
         <div className="flex justify-end gap-3">
-          <button onClick={onCancel} className="btn-secondary">{cancelText}</button>
+          <button onClick={onCancel} className="btn btn-secondary">{cancelText}</button>
           <button onClick={onConfirm} className={isDanger ? "btn-danger" : "btn-primary"}>{confirmText}</button>
         </div>
       </div>

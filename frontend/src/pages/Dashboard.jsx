@@ -73,8 +73,8 @@ export default function Dashboard() {
           {group && <p className="text-gray-500 mt-1 text-lg">{group.group.name}</p>}
         </div>
         <div className="flex gap-2">
-          <button onClick={() => navigate("/pay")} className="btn-primary">Pay via M-Pesa</button>
-          <button onClick={() => navigate("/loans")} className="btn-secondary">Manage Loans</button>
+          <button onClick={() => navigate("/pay")} className="btn btn-primary">Pay via M-Pesa</button>
+          <button onClick={() => navigate("/loans")} className="btn btn-secondary">Manage Loans</button>
         </div>
       </div>
 

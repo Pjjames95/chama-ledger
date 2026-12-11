@@ -58,8 +58,8 @@ export default function Approvals() {
               <p className="text-sm text-gray-700 mb-4">{req.description}</p>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
-                <button onClick={() => handleAction(req.id, "reject")} className="btn-danger py-1.5 px-4 text-xs">Reject</button>
-                <button onClick={() => handleAction(req.id, "approve")} className="btn-primary py-1.5 px-4 text-xs bg-green-600 hover:bg-green-500">Approve</button>
+                <button onClick={() => handleAction(req.id, "reject")} className="btn btn-danger py-1.5 px-4 text-xs">Reject</button>
+                <button onClick={() => handleAction(req.id, "approve")} className="btn btn-primary py-1.5 px-4 text-xs bg-green-600 hover:bg-green-500">Approve</button>
               </div>
             </div>
           ))}

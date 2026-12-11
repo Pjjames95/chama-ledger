@@ -27,7 +27,7 @@ export default function MyObligations() {
           <p className="text-gray-500 mt-1">Track your contribution compliance over time.</p>
         </div>
         {totalOutstanding > 0 && (
-          <button onClick={() => navigate("/pay")} className="btn-primary">
+          <button onClick={() => navigate("/pay")} className="btn btn-primary">
             Pay Outstanding Balance ({formatKES(totalOutstanding)})
           </button>
         )}

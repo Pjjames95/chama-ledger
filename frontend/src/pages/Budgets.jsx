@@ -145,7 +145,7 @@ export default function Budgets() {
                 <input required className="input-field" placeholder="Category (e.g., Welfare)" value={budgetForm.category} onChange={e => setBudgetForm({...budgetForm, category: e.target.value})} />
                 <input type="number" step="0.01" required className="input-field" placeholder="Amount (KES)" value={budgetForm.planned_amount_minor} onChange={e => setBudgetForm({...budgetForm, planned_amount_minor: e.target.value})} />
                 <input type="month" required className="input-field" value={budgetForm.month.slice(0,7)} onChange={e => setBudgetForm({...budgetForm, month: e.target.value + "-01"})} />
-                <button type="submit" className="btn-primary w-full text-sm">Save Budget</button>
+                <button type="submit" className="btn btn-primary w-full text-sm">Save Budget</button>
               </form>
             </div>
 
@@ -156,7 +156,7 @@ export default function Budgets() {
                 <input required className="input-field" placeholder="Category (matches budget)" value={expenseForm.category} onChange={e => setExpenseForm({...expenseForm, category: e.target.value})} />
                 <input type="number" step="0.01" required className="input-field" placeholder="Amount (KES)" value={expenseForm.amount_minor} onChange={e => setExpenseForm({...expenseForm, amount_minor: e.target.value})} />
                 <input type="date" required className="input-field" value={expenseForm.date_incurred} onChange={e => setExpenseForm({...expenseForm, date_incurred: e.target.value})} />
-                <button type="submit" className="btn-secondary w-full text-sm">Record Expense</button>
+                <button type="submit" className="btn btn-secondary w-full text-sm">Record Expense</button>
               </form>
             </div>
           </div>

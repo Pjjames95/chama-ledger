@@ -97,7 +97,7 @@ export default function Investments() {
                   <p className={`text-xl font-bold ${inv.roi_percent > 0 ? "text-green-600" : "text-gray-900"}`}>{inv.roi_percent}%</p>
                 </div>
                 {role === "admin" && (
-                  <button onClick={() => openEdit(inv)} className="btn-secondary py-1 px-3 text-xs">Update Asset</button>
+                  <button onClick={() => openEdit(inv)} className="btn btn-secondary py-1 px-3 text-xs">Update Asset</button>
                 )}
               </div>
             </div>
@@ -128,8 +128,8 @@ export default function Investments() {
                 <input type="number" step="0.01" required className="input-field" value={editForm.total_expenses_minor} onChange={e => setEditForm({...editForm, total_expenses_minor: e.target.value})} />
               </div>
               <div className="flex justify-end gap-3 pt-4">
-                <button type="button" onClick={() => setEditTarget(null)} className="btn-secondary">Cancel</button>
-                <button type="submit" className="btn-primary">Save Updates</button>
+                <button type="button" onClick={() => setEditTarget(null)} className="btn btn-secondary">Cancel</button>
+                <button type="submit" className="btn btn-primary">Save Updates</button>
               </div>
             </form>
           </div>

@@ -74,7 +74,7 @@ export default function PayNow() {
               <label className="form-label">M-Pesa Phone Number</label>
               <input placeholder="0712 345 678" value={form.phone_number} onChange={(e) => setForm({ ...form, phone_number: e.target.value })} required className="input-field" />
             </div>
-            <button type="submit" className="btn-primary w-full mt-2">Initiate Payment</button>
+            <button type="submit" className="btn btn-primary w-full mt-2">Initiate Payment</button>
           </form>
         )}
 
@@ -95,7 +95,7 @@ export default function PayNow() {
         {phase === "failed" && (
           <div className="text-center bg-red-50 p-6 rounded-lg">
             <p className="text-red-800 mb-4">Payment failed or cancelled. Please try again.</p>
-            <button onClick={() => setPhase("idle")} className="btn-primary">Try Again</button>
+            <button onClick={() => setPhase("idle")} className="btn btn-primary">Try Again</button>
           </div>
         )}
 

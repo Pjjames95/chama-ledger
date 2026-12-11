@@ -63,7 +63,7 @@ export default function Disputes() {
           <p className="text-gray-500 mt-1">Raise issues about payments, penalties, or group decisions.</p>
         </div>
         {role === "member" && (
-          <button onClick={() => setShowForm(true)} className="btn-primary">+ File a Dispute</button>
+          <button onClick={() => setShowForm(true)} className="btn btn-primary">+ File a Dispute</button>
         )}
       </div>
 
@@ -96,7 +96,7 @@ export default function Disputes() {
                 <div className="flex justify-end">
                   <button 
                     onClick={() => { setResolveTarget(d); setResolveData({ status: "resolved", admin_response: "" }); }} 
-                    className="btn-secondary py-1 text-xs"
+                    className="btn btn-secondary py-1 text-xs"
                   >
                     Respond / Resolve
                   </button>
@@ -127,8 +127,8 @@ export default function Disputes() {
                 <textarea required rows="4" className="input-field" placeholder="Explain the issue in detail..." value={form.description} onChange={e => setForm({...form, description: e.target.value})}></textarea>
               </div>
               <div className="flex justify-end gap-3 pt-4">
-                <button type="button" onClick={() => setShowForm(false)} className="btn-secondary">Cancel</button>
-                <button type="submit" className="btn-primary">Submit Dispute</button>
+                <button type="button" onClick={() => setShowForm(false)} className="btn btn-secondary">Cancel</button>
+                <button type="submit" className="btn btn-primary">Submit Dispute</button>
               </div>
             </form>
           </div>
@@ -156,8 +156,8 @@ export default function Disputes() {
               </div>
             </div>
             <div className="flex justify-end gap-3 pt-4">
-              <button onClick={() => setResolveTarget(null)} className="btn-secondary">Cancel</button>
-              <button onClick={handleResolve} className="btn-primary">Save Resolution</button>
+              <button onClick={() => setResolveTarget(null)} className="btn btn-secondary">Cancel</button>
+              <button onClick={handleResolve} className="btn btn-primary">Save Resolution</button>
             </div>
           </div>
         </div>

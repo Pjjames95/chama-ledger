@@ -10,8 +10,8 @@ export default function Landing() {
           <span className="text-2xl font-bold text-gray-900 tracking-tight">Chama Ledger</span>
         </div>
         <div className="flex gap-4">
-          <Link to="/login" className="btn-secondary">Sign In</Link>
-          <Link to="/register" className="btn-primary">Register</Link>
+          <Link to="/login" className="btn btn-secondary">Sign In</Link>
+          <Link to="/register" className="btn btn-primary">Register</Link>
         </div>
       </nav>
 
@@ -25,7 +25,7 @@ export default function Landing() {
           Stop using exercise books. Chama Ledger provides transparent contributions, automated micro-lending, and real-time financial insights for Kenyan savings groups.
         </p>
         <div className="flex justify-center gap-4">
-          <Link to="/login" className="btn-primary text-lg px-8 py-3">Get Started Today</Link>
+          <Link to="/login" className="btn btn-primary text-lg px-8 py-3">Get Started Today</Link>
         </div>
       </header>
 

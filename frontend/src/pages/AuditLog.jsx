@@ -52,8 +52,8 @@ export default function AuditLog() {
               <p className="text-sm text-gray-700 mb-4">{flag.description}</p>
               
               <div className="flex justify-end gap-3 pt-4 border-t border-red-200">
-                <button onClick={() => handleResolve(flag.id, "dismissed")} className="btn-secondary py-1 px-4 text-xs">Dismiss (False Alarm)</button>
-                <button onClick={() => handleResolve(flag.id, "reviewed")} className="btn-primary py-1 px-4 text-xs bg-red-600 hover:bg-red-500">Mark as Reviewed</button>
+                <button onClick={() => handleResolve(flag.id, "dismissed")} className="btn btn-secondary py-1 px-4 text-xs">Dismiss (False Alarm)</button>
+                <button onClick={() => handleResolve(flag.id, "reviewed")} className="btn btn-primary py-1 px-4 text-xs bg-red-600 hover:bg-red-500">Mark as Reviewed</button>
               </div>
             </div>
           ))}

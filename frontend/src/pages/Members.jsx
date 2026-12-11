@@ -130,8 +130,8 @@ export default function Members() {
           <p className="text-gray-500 mt-1">Manage your chama's members and their status.</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={downloadGroupStatement} className="btn-secondary">Download Statement</button>
-          <button onClick={() => setShowRegister(true)} className="btn-primary">+ Register Member</button>
+          <button onClick={downloadGroupStatement} className="btn btn-secondary">Download Statement</button>
+          <button onClick={() => setShowRegister(true)} className="btn btn-primary">+ Register Member</button>
         </div>
       </div>
 
@@ -231,7 +231,7 @@ export default function Members() {
                   <p className="text-xs text-gray-500 uppercase mb-1">Temporary Password</p>
                   <p className="font-mono text-xl font-bold text-brand-600">{tempPassword}</p>
                 </div>
-                <button onClick={closeRegisterModal} className="btn-primary w-full">Done</button>
+                <button onClick={closeRegisterModal} className="btn btn-primary w-full">Done</button>
               </div>
             ) : (
               <>
@@ -250,8 +250,8 @@ export default function Members() {
                     <input required className="input-field" placeholder="e.g. 0712345678" value={newMember.phone_number} onChange={e => setNewMember({...newMember, phone_number: e.target.value})} />
                   </div>
                   <div className="flex justify-end gap-3 pt-4">
-                    <button type="button" onClick={closeRegisterModal} className="btn-secondary">Cancel</button>
-                    <button type="submit" disabled={registering} className="btn-primary">{registering ? "Creating..." : "Create Member"}</button>
+                    <button type="button" onClick={closeRegisterModal} className="btn btn-secondary">Cancel</button>
+                    <button type="submit" disabled={registering} className="btn btn-primary">{registering ? "Creating..." : "Create Member"}</button>
                   </div>
                 </form>
               </>
@@ -288,8 +288,8 @@ export default function Members() {
               </div>
             </div>
             <div className="flex justify-end space-x-3 mt-8">
-              <button onClick={() => setExitTarget(null)} className="btn-secondary">Cancel</button>
-              <button onClick={() => setShowConfirm(true)} className="btn-danger">Proceed to Exit</button>
+              <button onClick={() => setExitTarget(null)} className="btn btn-secondary">Cancel</button>
+              <button onClick={() => setShowConfirm(true)} className="btn btn-danger">Proceed to Exit</button>
             </div>
           </div>
         </div>

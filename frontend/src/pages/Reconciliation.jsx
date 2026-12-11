@@ -90,7 +90,7 @@ export default function Reconciliation() {
                   <td className="table-td text-right">
                     <button 
                       onClick={() => { setMatchTarget(tx); setMatchData({ member_email: "", entry_type: "share" }); }}
-                      className="btn-primary py-1 text-xs"
+                      className="btn btn-primary py-1 text-xs"
                     >
                       Match Payment
                     </button>
@@ -137,8 +137,8 @@ export default function Reconciliation() {
             </div>
 
             <div className="flex justify-end gap-3 mt-8">
-              <button onClick={() => setMatchTarget(null)} className="btn-secondary">Cancel</button>
-              <button onClick={handleMatch} disabled={!matchData.member_email} className="btn-primary">Confirm Match</button>
+              <button onClick={() => setMatchTarget(null)} className="btn btn-secondary">Cancel</button>
+              <button onClick={handleMatch} disabled={!matchData.member_email} className="btn btn-primary">Confirm Match</button>
             </div>
           </div>
         </div>

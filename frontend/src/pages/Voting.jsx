@@ -77,7 +77,7 @@ export default function Voting() {
           <p className="text-gray-500 mt-1">Vote on group proposals and policies.</p>
         </div>
         {role === "admin" && (
-          <button onClick={() => setShowForm(true)} className="btn-primary">+ Create Proposal</button>
+          <button onClick={() => setShowForm(true)} className="btn btn-primary">+ Create Proposal</button>
         )}
       </div>
 
@@ -136,7 +136,7 @@ export default function Voting() {
                         <button 
                           key={opt.id} 
                           onClick={() => handleCastVote(vote.id, opt.id)}
-                          className="btn-secondary py-1 px-3 text-sm hover:bg-brand-50 hover:text-brand-700 hover:border-brand-300"
+                          className="btn btn-secondary py-1 px-3 text-sm hover:bg-brand-50 hover:text-brand-700 hover:border-brand-300"
                         >
                           {opt.text}
                         </button>
@@ -192,8 +192,8 @@ export default function Voting() {
               </div>
               
               <div className="flex justify-end gap-3 pt-4">
-                <button type="button" onClick={() => setShowForm(false)} className="btn-secondary">Cancel</button>
-                <button type="submit" className="btn-primary">Publish Proposal</button>
+                <button type="button" onClick={() => setShowForm(false)} className="btn btn-secondary">Cancel</button>
+                <button type="submit" className="btn btn-primary">Publish Proposal</button>
               </div>
             </form>
           </div>

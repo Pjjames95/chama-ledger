@@ -57,7 +57,7 @@ export default function Profile() {
               <label className="block text-sm font-medium mb-1">Phone Number</label>
               <input className="input-field" value={form.phone_number} onChange={e => setForm({...form, phone_number: e.target.value})} />
             </div>
-            <button type="submit" className="btn-primary">Update Profile</button>
+            <button type="submit" className="btn btn-primary">Update Profile</button>
           </form>
         </div>
 
@@ -68,7 +68,7 @@ export default function Profile() {
               <label className="block text-sm font-medium mb-1">New Password</label>
               <input type="password" required className="input-field" value={passwords.new} onChange={e => setPasswords({...passwords, new: e.target.value})} />
             </div>
-            <button type="submit" className="btn-primary">Change Password</button>
+            <button type="submit" className="btn btn-primary">Change Password</button>
           </form>
         </div>
       </div>

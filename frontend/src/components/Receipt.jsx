@@ -99,8 +99,8 @@ export default function Receipt({ data, onClose }) {
         </div>
 
         <div className="flex gap-3">
-          <button onClick={onClose} className="btn-secondary flex-1">Close</button>
-          <button onClick={generatePDF} className="btn-primary flex-1">Download PDF</button>
+          <button onClick={onClose} className="btn btn-secondary flex-1">Close</button>
+          <button onClick={generatePDF} className="btn btn-primary flex-1">Download PDF</button>
         </div>
       </div>
     </div>

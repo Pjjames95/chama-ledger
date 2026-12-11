@@ -59,7 +59,7 @@ export default function Meetings() {
           <p className="text-gray-500 mt-1">Schedule meetings and track attendance.</p>
         </div>
         {role === "admin" && (
-          <button onClick={() => setShowForm(true)} className="btn-primary">+ Schedule Meeting</button>
+          <button onClick={() => setShowForm(true)} className="btn btn-primary">+ Schedule Meeting</button>
         )}
       </div>
 
@@ -153,8 +153,8 @@ export default function Meetings() {
                 <textarea rows="3" className="input-field" value={form.agenda} onChange={e => setForm({...form, agenda: e.target.value})}></textarea>
               </div>
               <div className="flex justify-end gap-3 pt-4">
-                <button type="button" onClick={() => setShowForm(false)} className="btn-secondary">Cancel</button>
-                <button type="submit" className="btn-primary">Schedule</button>
+                <button type="button" onClick={() => setShowForm(false)} className="btn btn-secondary">Cancel</button>
+                <button type="submit" className="btn btn-primary">Schedule</button>
               </div>
             </form>
           </div>

@@ -39,7 +39,7 @@ export default function ChangePassword() {
             <label className="block text-sm font-medium mb-1">Confirm Password</label>
             <input type="password" required className="input-field" value={passwords.confirm} onChange={(e) => setPasswords({ ...passwords, confirm: e.target.value })} />
           </div>
-          <button type="submit" className="btn-primary w-full">Update Password</button>
+          <button type="submit" className="btn btn-primary w-full">Update Password</button>
         </form>
       </div>
     </div>

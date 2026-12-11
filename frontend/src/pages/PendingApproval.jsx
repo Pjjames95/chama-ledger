@@ -14,7 +14,7 @@ export default function PendingApproval() {
           You will be notified once your account is activated. Please contact 
           your administrator if you need immediate assistance.
         </p>
-        <Link to="/login" className="btn-primary w-full">Back to Login</Link>
+        <Link to="/login" className="btn btn-primary w-full">Back to Login</Link>
       </div>
     </div>
   );

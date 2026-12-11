@@ -69,7 +69,7 @@ export default function Login() {
               </div>
             </div>
 
-            <button type="submit" disabled={loading} className="btn-primary w-full py-3">
+            <button type="submit" disabled={loading} className="btn btn-primary w-full py-3">
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
